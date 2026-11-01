@@ -14,6 +14,7 @@ namespace Starlings.Models.Lfm3.Interventions.Tests;
 /// <c>tokenizer.json</c>; the pinned <c>Starlings.Tokenizers</c> 0.3.2 rejects its pre-tokenizer regex (see
 /// <c>docs/evidence/lfm3-onboarding-2026-10-28</c>), so they skip until the tokenizer pin is raised.
 /// </summary>
+[Collection(Lfm3SessionGroup.Name)]
 public sealed class Lfm3InterventionModelTests
 {
     /// <summary>The LFM3-1.7B-ONNX fp32 snapshot directory (as in Starlings.Models.Lfm3.Tests).</summary>
