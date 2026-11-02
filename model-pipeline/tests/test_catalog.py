@@ -319,6 +319,38 @@ def test_csharp_capability_records_use_the_project_root_namespace(repo):
     assert "namespace Starlings.Models.Fam;" in source.read_text(encoding="utf-8")
 
 
+def test_csharp_capability_namespace_ignores_comments_and_conditions_and_prefers_the_named_project(tmp_path):
+    pkg = tmp_path / "Starlings.Models.Fam.Onnx"
+    pkg.mkdir()
+    assert catalog._namespace(pkg) == "Starlings.Models.Fam.Onnx"
+
+    (pkg / "A.Other.csproj").write_text(
+        "<Project><PropertyGroup><RootNamespace>Wrong.Project</RootNamespace></PropertyGroup></Project>\n",
+        encoding="utf-8",
+    )
+    named = pkg / "Starlings.Models.Fam.Onnx.csproj"
+    conditioned = "Condition=\"'$(X)' == 'y'\""
+    named.write_text(
+        "<Project>\n"
+        "  <!-- <PropertyGroup><RootNamespace>Commented.Out</RootNamespace></PropertyGroup> -->\n"
+        f"  <PropertyGroup {conditioned}><RootNamespace>Conditioned.Group</RootNamespace></PropertyGroup>\n"
+        f"  <PropertyGroup><RootNamespace {conditioned}>Conditioned.Element</RootNamespace></PropertyGroup>\n"
+        "</Project>\n",
+        encoding="utf-8",
+    )
+    assert catalog._namespace(pkg) == "Starlings.Models.Fam.Onnx"
+
+    named.write_text(
+        '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">'
+        "<PropertyGroup><RootNamespace> Starlings.Models.Fam </RootNamespace></PropertyGroup></Project>\n",
+        encoding="utf-8",
+    )
+    assert catalog._namespace(pkg) == "Starlings.Models.Fam"
+
+    named.unlink()
+    assert catalog._namespace(pkg) == "Wrong.Project"
+
+
 def test_committed_capability_sources_are_up_to_date():
     sources = catalog.capability_sources()
     assert sources, "no package opts in to a generated capability record"

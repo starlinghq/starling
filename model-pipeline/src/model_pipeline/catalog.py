@@ -22,6 +22,7 @@ import fnmatch
 import json
 import os
 import re
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -476,10 +477,12 @@ def stale(files: dict[str, str], out: Path) -> list[str]:
 
 
 # C# capability records (backlog D3). One file per package that opts in with a header line; regenerated whole.
+# Each record is an `internal static class GeneratedProfileCapabilities` in the package's root namespace. Only runtime
+# packages opt in: the definition packages `Starlings.Models.Kev` and `Starlings.Models.Qwen35` share their runtime
+# packages' namespaces and grant them InternalsVisibleTo, so a record there would clash with the runtime package's.
 
 CAPABILITY_SOURCES = "ai-dotnet/src/*/ProfileCapabilities.g.cs"
 CAPABILITY_HEADER = re.compile(r"^// catalog:capabilities profiles=(?P<globs>[^ \n]+)$", re.MULTILINE)
-ROOT_NAMESPACE = re.compile(r"<RootNamespace>\s*(?P<namespace>[^<\s]+)\s*</RootNamespace>")
 _MATURITY = {
     "experimental": "Experimental",
     "preview": "Preview",
@@ -572,12 +575,35 @@ def _render_capability_source(globs: str, namespace: str, manifests: list[dict[s
 
 
 def _namespace(package: Path) -> str:
-    """The `<RootNamespace>` of the package's project file, else its directory name (the SDK default)."""
-    for project in sorted(package.glob("*.csproj")):
-        match = ROOT_NAMESPACE.search(project.read_text(encoding="utf-8"))
-        if match:
-            return match.group("namespace")
-    return package.name
+    """The root namespace of the package's project, as the SDK resolves it.
+
+    The project is `<directory>.csproj` when present, else the first `*.csproj` by name. Its root namespace is the last
+    unconditioned `<RootNamespace>` in an unconditioned `<PropertyGroup>` (XML comments are ignored); without one it is
+    the project file name, the SDK default. A directory without a project file falls back to its own name.
+    """
+    projects = sorted(package.glob("*.csproj"))
+    if not projects:
+        return package.name
+    named = package / f"{package.name}.csproj"
+    project = named if named in projects else projects[0]
+    try:
+        root = ET.parse(project).getroot()
+    except ET.ParseError as error:
+        raise CatalogError(f"{project}: {error}") from error
+    namespace = None
+    for group in root:
+        if _local(group.tag) != "PropertyGroup" or "Condition" in group.attrib:
+            continue
+        for element in group:
+            text = (element.text or "").strip()
+            if _local(element.tag) == "RootNamespace" and "Condition" not in element.attrib and text:
+                namespace = text
+    return namespace or project.stem
+
+
+def _local(tag: str) -> str:
+    """An XML tag without its namespace (old-style projects use the MSBuild namespace)."""
+    return tag.rsplit("}", 1)[-1]
 
 
 def capability_sources(registry: Path = DEFAULT_REGISTRY, repo_root: Path = REPO_ROOT) -> dict[Path, str]:

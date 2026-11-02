@@ -27,6 +27,21 @@ public sealed class CapabilityRecordTests
     [Fact]
     public void EveryBuiltInProfileHasAFamily()
     {
-        Assert.Equal(BertModelProfile.BuiltInIds.Count, Families.Length);
+        // BuiltInIds are candidate names (minilm, bge-small, ...); each candidate profile's id names its registry family.
+        var builtInFamilies = BertModelProfile.BuiltInIds
+            .Select(name => BertModelProfile.BuiltIn(name).Id.Split('/')[0])
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(builtInFamilies, Families.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void FamiliesMatchTheGeneratedSourceHeader()
+    {
+        string source = Path.Combine(
+            BuiltInProfileTests.RepositoryRoot(), "ai-dotnet", "src", "Starlings.Models.Bert", "ProfileCapabilities.g.cs");
+        const string Prefix = "// catalog:capabilities profiles=";
+        string header = File.ReadLines(source).Single(line => line.StartsWith(Prefix, StringComparison.Ordinal));
+        string[] globs = header[Prefix.Length..].Split(',');
+        Assert.Equal(Families.Select(family => family + "/*"), globs);
     }
 }
