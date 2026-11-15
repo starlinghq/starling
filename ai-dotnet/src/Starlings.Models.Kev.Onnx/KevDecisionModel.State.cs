@@ -18,6 +18,11 @@ public sealed partial class KevDecisionModel
         _runGate?.Wait(cancellationToken);
         try
         {
+            if (_deviceCache)
+            {
+                return new KevState(this, stateIds, RunStateOnDevice(stateIds, cancellationToken));
+            }
+
             return new KevState(this, stateIds, RunState(stateIds, cancellationToken));
         }
         finally

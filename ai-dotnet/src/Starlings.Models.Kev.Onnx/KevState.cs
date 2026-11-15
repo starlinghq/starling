@@ -9,6 +9,8 @@ namespace Starlings.Models.Kev;
 /// (attention keys and values, DeltaNet convolution and recurrent states) kept in host memory, so later question sets
 /// on the same document skip the state pass
 /// (<see cref="KevDecisionModel.Decide(KevState, IEnumerable{KeyValuePair{string, KevQuestion}}, CancellationToken)"/>).
+/// With the model's <see cref="KevOptions.BindStateCacheToDevice"/> the cache stays in device memory instead
+/// (<see cref="KevPlacement.StateCacheInHostMemory"/> false); answers are the same either way.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,13 +21,15 @@ namespace Starlings.Models.Kev;
 /// <para>
 /// <b>Memory.</b> The cache grows with the state. From the graph's cache shapes (fp32): about 24 KB of attention
 /// cache per state token plus 18 MB of DeltaNet state for <see cref="KevModel.Kev08B"/>, about 64 KB per token plus
-/// 48 MB for <see cref="KevModel.Kev4B"/> (plus the small convolution states). It is released by <see cref="Dispose"/>,
-/// or when the last call using it returns if one is running. Dispose every state before its model.
+/// 48 MB for <see cref="KevModel.Kev4B"/> (plus the small convolution states). Host, that is process memory; device,
+/// it is GPU memory on the session's device. It is released by <see cref="Dispose"/>, or when the last call using it
+/// returns if one is running. Dispose every state before its model.
 /// </para>
 /// </remarks>
 public sealed class KevState : IDisposable
 {
-    private readonly IDisposableReadOnlyCollection<OrtValue> _cache;
+    private readonly IDisposableReadOnlyCollection<OrtValue>? _cache;
+    private readonly KevDecisionModel.DeviceCache? _deviceCache;
     private readonly OrtValue[] _past;
 
     // One reference held by the owner plus one per call using the cache. The cache is released at zero.
@@ -40,6 +44,14 @@ public sealed class KevState : IDisposable
         _past = [.. cache];
     }
 
+    internal KevState(KevDecisionModel model, ImmutableArray<int> stateIds, KevDecisionModel.DeviceCache cache)
+    {
+        Model = model;
+        StateIds = stateIds;
+        _deviceCache = cache;
+        _past = cache.Past;
+    }
+
     /// <summary><c>&lt;state&gt;</c> followed by the state's tokens.</summary>
     public ImmutableArray<int> StateIds { get; }
 
@@ -48,6 +60,12 @@ public sealed class KevState : IDisposable
 
     /// <summary><see langword="true"/> after <see cref="Dispose"/>.</summary>
     public bool IsDisposed => Volatile.Read(ref _disposed) != 0;
+
+    /// <summary>
+    /// Where this state's cache lives: false (device) only when the model was created with
+    /// <see cref="KevOptions.BindStateCacheToDevice"/>, true (host) otherwise.
+    /// </summary>
+    public bool CacheInHostMemory => _deviceCache is null;
 
     internal KevDecisionModel Model { get; }
 
@@ -80,7 +98,8 @@ public sealed class KevState : IDisposable
     {
         if (Interlocked.Decrement(ref _references) == 0)
         {
-            _cache.Dispose();
+            _cache?.Dispose();
+            _deviceCache?.Dispose();
         }
     }
 }
@@ -100,7 +119,9 @@ public sealed record KevPlacement(
     /// <summary>
     /// True: the state cache always lives in host memory between graph runs. The qualified bundles are the builder's
     /// CPU export; inside a CUDA session ONNX Runtime keeps their <c>GroupQueryAttention</c> nodes on the CPU provider and
-    /// the cache passes through host memory per row (package README, "CUDA").
+    /// the cache passes through host memory per row (package README, "CUDA"). False: the model runs with
+    /// <see cref="KevOptions.BindStateCacheToDevice"/>, and a <see cref="KevState"/>'s cache stays in device memory
+    /// (opt-in, CUDA only, currently unqualified: docs/evidence/kev-cuda-2026-11-15/).
     /// </summary>
     public bool StateCacheInHostMemory { get; init; } = true;
 }

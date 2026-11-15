@@ -58,12 +58,29 @@ public sealed record KevOptions
     /// </summary>
     public bool DeclineOverLongQuestions { get; init; }
 
+    /// <summary>
+    /// Keep the state cache on the device between graph runs with ONNX Runtime I/O binding
+    /// (<see cref="OnnxModelSession.CreateIoBinding"/>), instead of copying the <c>present.*</c> outputs to host memory
+    /// and feeding host copies back per row. Default false: the Stable contract of the qualified bundles, whose cache
+    /// passes through host memory on CUDA (the <c>GroupQueryAttention</c> nodes run on the CPU provider there). True
+    /// requires <see cref="Session"/> <see cref="OnnxExecutionProvider.Cuda"/> (the option is meaningless on CPU and
+    /// throws) and needs no other change: <see cref="KevState"/>, cancellation and the answers stay the same. CUDA
+    /// only, opt-in, currently unqualified: see docs/evidence/kev-cuda-2026-11-15/.
+    /// </summary>
+    public bool BindStateCacheToDevice { get; init; }
+
     internal void Validate()
     {
         ArgumentNullException.ThrowIfNull(Session);
         if (Session.Provider is not (OnnxExecutionProvider.Cpu or OnnxExecutionProvider.Cuda))
         {
             throw new NotSupportedException($"The Kev profiles run on the CPU or the CUDA provider, not {Session.Provider}.");
+        }
+
+        if (BindStateCacheToDevice && Session.Provider is not OnnxExecutionProvider.Cuda)
+        {
+            throw new NotSupportedException(
+                $"{nameof(BindStateCacheToDevice)} keeps the state cache on the device and needs the CUDA provider, not {Session.Provider}.");
         }
 
         ArgumentOutOfRangeException.ThrowIfLessThan(MaxStateTokens, 2);
@@ -138,6 +155,8 @@ public sealed partial class KevDecisionModel : IDisposable
     private readonly OrtValue[] _emptyPast;
     private readonly SemaphoreSlim? _runGate;
     private readonly bool _onCuda;
+    private readonly bool _deviceCache;
+    private readonly OrtMemoryInfo? _deviceMemory;
     private int _disposed;
 
     private KevDecisionModel(KevModelProfile profile, OnnxModelSession session, bool ownsSession, KevEncoder encoder, KevPointerHead head, KevOptions options)
@@ -150,6 +169,8 @@ public sealed partial class KevDecisionModel : IDisposable
         _options = options;
         (_pastNames, _presentNames, _emptyPast) = ValidateSignature(profile, session);
         _onCuda = session.Diagnostics.SessionProviders[0] == OnnxRuntimeInfo.CudaProviderName;
+        _deviceCache = options.BindStateCacheToDevice;
+        _deviceMemory = _deviceCache ? session.CreateDeviceMemoryInfo() : null;
         _runGate = (options.SerializeNativeCalls ?? _onCuda) ? new SemaphoreSlim(1, 1) : null;
     }
 
@@ -186,7 +207,8 @@ public sealed partial class KevDecisionModel : IDisposable
         _onCuda ? _options.Session.CudaDeviceId : null,
         ProfileId,
         SerializesNativeCalls,
-        _session.Placement);
+        _session.Placement)
+    { StateCacheInHostMemory = !_deviceCache };
 
     /// <summary>The underlying session, for diagnostics.</summary>
     public OnnxModelSession Session => _session;
@@ -343,6 +365,12 @@ public sealed partial class KevDecisionModel : IDisposable
 
     private float[][] RunCached(KevEncoding encoding, CancellationToken cancellationToken)
     {
+        if (_deviceCache)
+        {
+            using var bound = RunStateOnDevice(encoding.StateIds, cancellationToken);
+            return RunRows(encoding, bound.Past, cancellationToken);
+        }
+
         using var cache = RunState(encoding.StateIds, cancellationToken);
         return RunRows(encoding, [.. cache], cancellationToken);
     }
@@ -350,6 +378,96 @@ public sealed partial class KevDecisionModel : IDisposable
     /// <summary>The state pass: the cache (attention keys and values, DeltaNet states) the rows continue from.</summary>
     private IDisposableReadOnlyCollection<OrtValue> RunState(ImmutableArray<int> stateIds, CancellationToken cancellationToken) =>
         RunGraph([.. stateIds], Positions(0, stateIds.Length), 0, _emptyPast, _presentNames, cancellationToken);
+
+    /// <summary>The state pass with <see cref="KevOptions.BindStateCacheToDevice"/>, for <see cref="CreateState"/>.</summary>
+    private DeviceCache RunStateOnDevice(ImmutableArray<int> stateIds, CancellationToken cancellationToken) =>
+        new(RunStateBound(stateIds, _deviceMemory ?? throw new InvalidOperationException("no device memory info"), cancellationToken));
+
+    /// <summary>One device-resident state cache and everything it needs alive. Dispose releases all of it.</summary>
+    internal sealed class DeviceCache : IDisposable
+    {
+        private readonly OrtValue[] _cache;
+        private readonly OrtIoBinding _binding;
+        private readonly IDisposableReadOnlyCollection<OrtValue> _outputs;
+        private int _disposed;
+
+        internal DeviceCache((OrtValue[] Cache, OrtIoBinding Binding, IDisposableReadOnlyCollection<OrtValue> Outputs) parts)
+        {
+            _cache = parts.Cache;
+            _binding = parts.Binding;
+            _outputs = parts.Outputs;
+        }
+
+        /// <summary>The cache values, in <see cref="KevDecisionModel"/>'s <c>past</c> input order. Read-only inputs.</summary>
+        public OrtValue[] Past => _cache;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
+
+            foreach (var value in _cache)
+            {
+                value.Dispose();
+            }
+
+            _outputs.Dispose();
+            _binding.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// <see cref="RunState"/> with the cache bound to the device: every <c>present.*</c> output is
+    /// <see cref="OrtIoBinding.BindOutputToDevice(string, OrtMemoryInfo)"/>, so ONNX Runtime allocates it in device
+    /// memory and no output crosses to the host. Returns the cache values in the order of <see cref="_pastNames"/>
+    /// (the order the rows feed them back in), the binding, and the binding's own output values. Lifetime: dispose the
+    /// cache values, then the outputs, then the binding — or all three through <see cref="DeviceCache.Dispose"/>. The
+    /// values are device-resident <see cref="OrtValue"/>s, so the plain <see cref="RunGraph"/> runs accept them as
+    /// <c>past</c> inputs unchanged.
+    /// </summary>
+    private (OrtValue[] Cache, OrtIoBinding Binding, IDisposableReadOnlyCollection<OrtValue> Outputs) RunStateBound(
+        ImmutableArray<int> stateIds, OrtMemoryInfo device, CancellationToken cancellationToken)
+    {
+        var binding = _session.CreateIoBinding();
+        bool ok = false;
+        try
+        {
+            var (idValues, mask, pos) = GraphInputs(Positions(0, stateIds.Length), pastLength: 0);
+            using var idsValue = OrtValue.CreateTensorValueFromMemory(idValues, [1, idValues.Length]);
+            using var maskValue = OrtValue.CreateTensorValueFromMemory(mask, [1, mask.Length]);
+            using var posValue = OrtValue.CreateTensorValueFromMemory(pos, [3, 1, idValues.Length]);
+            binding.BindInput(InputIdsName, idsValue);
+            binding.BindInput(AttentionMaskName, maskValue);
+            binding.BindInput(PositionIdsName, posValue);
+            for (int i = 0; i < _pastNames.Length; i++)
+            {
+                binding.BindInput(_pastNames[i], _emptyPast[i]);
+            }
+
+            foreach (string name in _presentNames)
+            {
+                binding.BindOutputToDevice(name, device);
+            }
+
+            _session.RunWithBinding(binding, cancellationToken);
+            // The binding's outputs are device-resident native OrtValues in the bound (past-name) order. They are the
+            // cache: feeding them back as plain Run inputs needs no copy and no re-wrap, and they stay alive until
+            // disposed here, before the binding that owns their buffers.
+            var outputs = binding.GetOutputValues();
+            var cache = outputs.ToArray();
+            ok = true;
+            return (cache, binding, outputs);
+        }
+        finally
+        {
+            if (!ok)
+            {
+                binding.Dispose();
+            }
+        }
+    }
 
     /// <summary>Each row from the state's cache <paramref name="past"/>, which no graph run modifies.</summary>
     private float[][] RunRows(KevEncoding encoding, OrtValue[] past, CancellationToken cancellationToken)
@@ -412,6 +530,8 @@ public sealed partial class KevDecisionModel : IDisposable
             value.Dispose();
         }
 
+        _deviceMemory?.Dispose();
+
         if (_ownsSession)
         {
             _session.Dispose();
@@ -460,11 +580,9 @@ public sealed partial class KevDecisionModel : IDisposable
         return probs;
     }
 
-    private IDisposableReadOnlyCollection<OrtValue> RunGraph(
-        int[] ids, int[] positions, int pastLength, IReadOnlyList<OrtValue> past, IReadOnlyCollection<string> outputNames, CancellationToken cancellationToken)
+    private static (long[] Ids, long[] Mask, long[] Pos) GraphInputs(int[] positions, int pastLength)
     {
-        int n = ids.Length;
-        long[] idValues = [.. ids.Select(i => (long)i)];
+        int n = positions.Length;
         long[] mask = new long[pastLength + n];
         Array.Fill(mask, 1L);
         long[] pos = new long[3 * n];
@@ -476,6 +594,14 @@ public sealed partial class KevDecisionModel : IDisposable
             }
         }
 
+        return ([.. positions.Select(i => (long)i)], mask, pos);
+    }
+
+    private IDisposableReadOnlyCollection<OrtValue> RunGraph(
+        int[] ids, int[] positions, int pastLength, IReadOnlyList<OrtValue> past, IReadOnlyCollection<string> outputNames, CancellationToken cancellationToken)
+    {
+        int n = ids.Length;
+        var (idValues, mask, pos) = GraphInputs(positions, pastLength);
         using var idsValue = OrtValue.CreateTensorValueFromMemory(idValues, [1, n]);
         using var maskValue = OrtValue.CreateTensorValueFromMemory(mask, [1, pastLength + n]);
         using var posValue = OrtValue.CreateTensorValueFromMemory(pos, [3, 1, n]);
