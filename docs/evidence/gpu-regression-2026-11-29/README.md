@@ -64,6 +64,8 @@ Secure Cloud RTX 3090 in EU-CZ-1. The protected evidence was verified
 against the preceding main commit. All 19 embedding cases passed. The
 maximum absolute embedding error was 1.53e-6 against a 1e-5 bound.
 The original run passed image G3 and all other profiles' G1–G3 checks.
+The evaluator displays the first 16 characters of each candidate
+results SHA-256 in its report.
 
 ## Soak smoke checks
 
