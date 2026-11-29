@@ -1,0 +1,7 @@
+multilingual-e5-small/onnx-fp32-cuda	soak 10m smoke	passed
+gliner2-base-v1/onnx-fp32-cuda	soak 10m smoke MALLOC_MMAP_THRESHOLD_=65536	passed
+embeddinggemma-2/onnx-fp32-cuda	soak 10m smoke	passed
+embeddinggemma-2/image-fp32-cuda	soak 10m smoke	passed
+embeddinggemma-2/video-fp32-cuda	soak 10m smoke MALLOC_MMAP_THRESHOLD_=65536	passed
+qwen3.5-0.8b/ortgenai-fp32x-cuda	soak 10m smoke	passed
+qwen3.5-0.8b/ortgenai-fp16x-cuda	soak 10m smoke	passed
