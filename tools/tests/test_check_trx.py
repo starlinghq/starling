@@ -125,6 +125,22 @@ class CheckTrxTests(unittest.TestCase):
         self.assertEqual(status, 2)
         self.assertIn("no TRX report", out)
 
+    def test_a_zero_test_report_fails(self):
+        self.write("empty.trx", _trx("Fixture.Empty.Tests", 0, 0))
+        self.write("a.trx", _trx("Fixture.Unit.Tests", 1, 0))
+        status, out = self.run_main()
+        self.assertEqual(status, 1)
+        self.assertIn("FAILED (no tests reported)", out)
+
+    def test_a_passing_report_cannot_cover_an_absent_required_module(self):
+        self.write("a.trx", _trx("Fixture.Unit.Tests", 1, 0))
+        args = ("--require-module", "Fixture.Unit.Tests")
+        status, out = self.run_main(*args, "--require-module", "Fixture.Models.Tests")
+        self.assertEqual(status, 1)
+        self.assertIn("`Fixture.Models.Tests` | 0 | 0 | 0 | FAILED (missing TRX report)", out)
+        status, out = self.run_main(*args)
+        self.assertEqual(status, 0, out)
+
     def test_reports_of_one_module_are_added_and_nested_directories_are_searched(self):
         self.write("E5/a.trx", _trx("Fixture.Models.Tests", 0, 4))
         self.write("E5/rerun/b.trx", _trx("Fixture.Models.Tests", 2, 2))

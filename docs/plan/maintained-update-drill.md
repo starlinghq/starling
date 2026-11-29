@@ -55,6 +55,8 @@ model-pipeline upstream registry [--json report.json] [--responses recorded.json
 
 Live run on 2026-10-13 (not committed as evidence): every Hub source in the registry was `current`, with no revision new since known. The GLiNER2 code source (GitHub) and the onnxruntime-genai builder source were `unchecked`.
 
+The 2026-11-29 follow-up for [#279](https://github.com/starlinghq/starling/issues/279) exited 0. Across 52 source entries, 25 matched their pins, 13 differed from their pins, and 14 were unchecked. Every tracked Hub head already matched its pin or the recorded known revision. The changed locked files were `README.md` for EmbeddingGemma 2 and both Kev sizes (G0 before a pin update), and `chat_template.jinja` for the LFM3 ONNX export (G0, G1, G2, G3 and G6 before a pin update). The LFM3 checkpoint's evaluation and card changes and Whisper's two changed decoder exports were outside their respective locks. The check left all pins and verification statuses in place.
+
 **Proposed schedule** (R6 owns `.github/`, and the maintainer approves workflow changes): run weekly in the scheduled qualification workflow with a read-only token. On exit 1, open an issue from the upstream-change template with the report attached. The workflow never pushes manifest changes. Triage target: 2 working days (`.github/SUPPORT.md`).
 
 ## 4. Scoped revalidation
