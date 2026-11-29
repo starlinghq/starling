@@ -55,6 +55,15 @@ model-pipeline upstream registry [--json report.json] [--responses recorded.json
 
 Live run on 2026-10-13 (not committed as evidence): every Hub source in the registry was `current`, with no revision new since known. The GLiNER2 code source (GitHub) and the onnxruntime-genai builder source were `unchecked`.
 
+The 2026-11-29 follow-up for [#279](https://github.com/starlinghq/starling/issues/279) exited 0. Across 52 source entries, 25 matched their pins, 13 differed from their pins, and 14 were unchecked. Every tracked Hub head already matched its pin or the recorded known revision. The check left all pins and verification statuses in place.
+
+| Hub source | Changed files in the lock | Changed files outside the lock | Gates before updating the pin |
+| --- | --- | --- | --- |
+| EmbeddingGemma 2, Kev-0.8B, Kev-4B | `README.md` (card, in each source) | None | G0 |
+| LFM3 checkpoint | None | `.eval_results/LFM3-1.7B.yaml` and `.eval_results/ifbench.yaml` (added evaluation data), `README.md` (card), `assets/icons/api.svg`, `assets/icons/blog.svg`, `assets/icons/docs.svg`, and `assets/icons/try.svg` (card assets) | None |
+| LFM3 ONNX export | `chat_template.jinja` (tokenizer) | `README.md` (card), `configuration_lfm3.py` (config), `tokenizer_config.json` (tokenizer) | G0, G1, G2, G3, G6 |
+| Whisper large-v3-turbo ONNX | None | `onnx/decoder_model_merged_fp16.onnx` and `onnx/decoder_model_merged_q4f16.onnx` (weights) | None |
+
 **Proposed schedule** (R6 owns `.github/`, and the maintainer approves workflow changes): run weekly in the scheduled qualification workflow with a read-only token. On exit 1, open an issue from the upstream-change template with the report attached. The workflow never pushes manifest changes. Triage target: 2 working days (`.github/SUPPORT.md`).
 
 ## 4. Scoped revalidation

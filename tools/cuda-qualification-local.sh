@@ -352,21 +352,23 @@ fetch_media "$P/embeddinggemma-2/release/video-retrieval-v1/video-media.json" "$
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The CUDA test projects, one at a time. Each is judged by its exit status, and all of them together by
-# tools/ci/check-trx.py: a module whose every test skipped (a model or input missing) fails, so a run cannot pass on
-# skipped tests.
+# tools/ci/check-trx.py, which requires a report with a passing test from every expected assembly.
 log "CUDA test projects"
 export STARLING_CUDA_TESTS=1
+trx_requirements=()
 for t in E5 Gliner2 EmbeddingGemma2 Qwen35 Kev; do
-    proj=ai-dotnet/tests/Starlings.Models.$t.Tests.Cuda
+    module=Starlings.Models.$t.Tests.Cuda
+    proj=ai-dotnet/tests/$module
+    trx_requirements+=(--require-module "$module")
     budget "tests $t"
     if dotnet build "$proj" -c Release -v q -nologo -p:RestoreLockedMode=true "${DOTNET_M[@]}" >"$OUT/tests-$t.log" 2>&1 &&
         dotnet test --project "$proj" -c Release --no-build --results-directory "$OUT/tests/$t" -- --report-xunit-trx \
             >>"$OUT/tests-$t.log" 2>&1; then r=passed; else r=failed; fi
     counts="$(awk '/^Test run summary/ { s = 1 } s && /^ *(total|failed|succeeded|skipped):/ { gsub(/^ +/, ""); printf "%s%s", sep, $0; sep = ", " }' "$OUT/tests-$t.log")"
-    record "Starlings.Models.$t.Tests.Cuda" "tests (${counts:-see tests-$t.log})" "$r"
+    record "$module" "tests (${counts:-see tests-$t.log})" "$r"
 done
 unset STARLING_CUDA_TESTS
-python3 -I tools/ci/check-trx.py "$OUT/tests" >"$OUT/trx-check.txt" 2>&1
+python3 -I tools/ci/check-trx.py "$OUT/tests" "${trx_requirements[@]}" >"$OUT/trx-check.txt" 2>&1
 trx_rc=$?
 grep -E '^\|' "$OUT/trx-check.txt" >"$OUT/trx-check.md"
 if [[ $trx_rc == 0 ]]; then

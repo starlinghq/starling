@@ -109,7 +109,7 @@ Commitments:
 
    **CUDA profiles** (e5, GLiNER2, EmbeddingGemma 2 text, image and video, Qwen3.5 fp32x and fp16x) get the same detection from the **local CUDA qualification**, `tools/cuda-qualification-local.sh`, which the maintainer runs on an NVIDIA GeForce RTX 3090 (the CUDA contracts cover the RTX 3090 only, so the script refuses another GPU) **before every release tag**, from a clean checkout of the commit to tag. No workflow runs it, and it uses no repository secret. (Until 2026-11-15 the workflow's `cuda (runpod)` job ran the same work on a RunPod GPU pod.) It acquires and verifies the models, builds the reference environments from the hash-locked requirements (`LD_LIBRARY_PATH` from their pinned CUDA 13 and cuDNN 9 wheels), and runs:
 
-   - the CUDA test projects of e5, GLiNER2, EmbeddingGemma 2, Qwen3.5 and Kev (`ai-dotnet/tests/Starlings.Models.*.Tests.Cuda`), each judged by its exit status and by `tools/ci/check-trx.py`, so a test module whose every test skipped fails;
+   - the CUDA test projects of e5, GLiNER2, EmbeddingGemma 2, Qwen3.5 and Kev (`ai-dotnet/tests/Starlings.Models.*.Tests.Cuda`). Every project must exit successfully and produce a TRX report with at least one passing test, as checked by `tools/ci/check-trx.py`;
    - G1, G2 and G3 of every Stable CUDA profile on its accepted release sets, with bounds and budgets only from `protected/`, the commands of `docs/evidence/release-set-gates-2026-10-14/`, and TF32 off;
    - a short soak smoke test per Stable CUDA profile (10 minutes by default), under the profile's contract environment: `LD_LIBRARY_PATH` from the pinned nvidia wheels, and `MALLOC_MMAP_THRESHOLD_=65536` where the profile states it as a Linux deployment requirement (GLiNER2, EmbeddingGemma 2 video).
 
