@@ -411,7 +411,10 @@ step() {
     budget "$profile $name"
     "$@" >"$logf" 2>&1 || rc=$?
     log "$profile $name: exit $rc, $((SECONDS - s)) s (CPU quota ${QUOTA_CPUS:-none}$threads; loadavg $(cut -d' ' -f1-3 /proc/loadavg))"
-    [[ $rc == 0 ]] || record "$profile" "$name" "failed (exit $rc)"
+    if [[ $rc != 0 ]]; then
+        record "$profile" "$name" "failed (exit $rc; see ${logf#"$OUT/"})"
+        tail -n 40 "$logf" >&2
+    fi
 }
 need() {  # need <profile> <check> <ready dir>: record not-run when a prepared input is missing
     ready "$3" && return 0

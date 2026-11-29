@@ -10,7 +10,8 @@ this script trusts nothing it did not check today:
    no-derivatives or the GFDL. Everything else is rejected and listed with the reason. The PD-* and CC-* templates
    of the description page are recorded too (the public-domain rationale). Commons metadata is data, not a legal
    review; the maintainer confirms each license on the description page.
-2. Revision: the current Commons SHA-1 and size must equal the recorded revision (a re-uploaded file is rejected).
+2. Revision: the Commons SHA-1 and size must equal the recorded revision. If the current file differs, look up
+   the exact recorded timestamp in Commons history and use its archived download URL.
 3. Bytes: each kept file is downloaded once into `--out` (5 s between downloads; upload.wikimedia.org rate-limits
    bulk clients), checked against the recorded SHA-1 and size, and recorded by SHA-256. An image whose recorded
    revision PIL cannot decode in full (a truncated file) is rejected: upstream's PIL path has no embedding for it.
@@ -76,17 +77,19 @@ def _text(value: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", value or "")).strip()
 
 
-def extmetadata(titles: list[str]) -> dict[str, dict]:
-    """Current imageinfo (SHA-1, size, timestamp) and license extmetadata per title, 20 titles per request."""
+def extmetadata(titles: list[str], *, revision: str | None = None) -> dict[str, dict]:
+    """Imageinfo and license metadata, batched for current files or by timestamp for one archived file."""
     out = {}
+    history = {"iistart": revision, "iilimit": "1"} if revision is not None else {}
     for i in range(0, len(titles), 20):
         data = _get(
             {
                 "action": "query",
                 "titles": "|".join(titles[i : i + 20]),
                 "prop": "imageinfo",
-                "iiprop": "sha1|size|timestamp|extmetadata",
+                "iiprop": "sha1|size|timestamp|extmetadata|url",
                 "iiextmetadatafilter": "|".join(FIELDS),
+                **history,
             }
         )
         normalized = {n["to"]: n["from"] for n in data.get("query", {}).get("normalized", [])}
@@ -97,9 +100,14 @@ def extmetadata(titles: list[str]) -> dict[str, dict]:
                 "sha1": info.get("sha1"),
                 "bytes": info.get("size"),
                 "revision_timestamp": info.get("timestamp"),
+                "download_url": info.get("url"),
                 **{f: _text((meta.get(f) or {}).get("value", "")) for f in FIELDS},
             }
     return out
+
+
+def matches_revision(meta: dict, recorded: dict) -> bool:
+    return meta.get("sha1") == recorded["sha1"] and meta.get("bytes") == recorded["bytes"]
 
 
 def license_templates(title: str) -> list[str]:
@@ -155,10 +163,26 @@ def main() -> int:
         current = extmetadata([r["title"] for r in selected])
         for i, rec in enumerate(selected):
             name = f"commons-{kind[:-1]}-{i:02d}"
-            meta = current.get(rec["title"], {}) | {"templates": license_templates(rec["title"])}
+            title = rec["title"]
+            meta = current.get(title, {})
+            url = rec["url"]
+            if not matches_revision(meta, rec):
+                revision = rec["revision_timestamp"]
+                archived = extmetadata([title], revision=revision).get(title, {})
+                archive_url = urllib.parse.urlsplit(archived.get("download_url") or "")
+                if (
+                    archived.get("revision_timestamp") == revision
+                    and matches_revision(archived, rec)
+                    and archive_url.scheme == "https"
+                    and archive_url.netloc == "upload.wikimedia.org"
+                    and archive_url.path.startswith("/wikipedia/commons/archive/")
+                ):
+                    meta = archived
+                    url = archive_url.geturl()
+            meta = {k: v for k, v in meta.items() if k != "download_url"} | {"templates": license_templates(title)}
             reason = license_verdict(meta)
-            if reason is None and (meta.get("sha1") != rec["sha1"] or meta.get("bytes") != rec["bytes"]):
-                reason = f"current revision {meta.get('revision_timestamp')} differs from the recorded one"
+            if reason is None and not matches_revision(meta, rec):
+                reason = f"recorded revision {rec['revision_timestamp']} is missing or has the wrong hash or size"
             licenses.append(
                 {"id": name, "title": rec["title"], "description_url": rec["description_url"], "kept": reason is None}
                 | {"reason": reason}
@@ -171,10 +195,10 @@ def main() -> int:
             if args.licenses_only:
                 print(f"ok {name} {meta['LicenseShortName']} ({meta['License']}): {rec['title']}")
                 continue
-            ext = Path(urllib.parse.urlparse(rec["url"]).path).suffix.lower()
+            ext = Path(urllib.parse.urlparse(url).path).suffix.lower()
             target = args.out / f"{name}{ext}"
             if not target.exists():
-                target.write_bytes(_download(rec["url"]))
+                target.write_bytes(_download(url))
                 time.sleep(5)
             data = target.read_bytes()
             if hashlib.sha1(data).hexdigest() != rec["sha1"] or len(data) != rec["bytes"]:  # noqa: S324 (Commons id)
@@ -185,7 +209,7 @@ def main() -> int:
                 "made": "fetched unchanged from Wikimedia Commons",
                 "title": rec["title"],
                 "source": rec["description_url"],
-                "url": rec["url"].split("?")[0],
+                "url": url.split("?")[0],
                 "revision_timestamp": rec["revision_timestamp"],
                 "sha1": rec["sha1"],
                 "license": meta["LicenseShortName"],
