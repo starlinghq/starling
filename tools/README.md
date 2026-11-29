@@ -162,6 +162,41 @@ Under `<dir>`: `images/` (`STARLING_EMBEDDINGGEMMA2_IMAGES`; `make_eg2_images.py
 
 CI: `qualification` job `model-tests`. Also used by `cuda-qualification-local.sh`.
 
+### EmbeddingGemma 2 video fixture bundles
+
+Set `STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES` to the absolute path of a verified
+bundle. The decoder and model tests read its `videos/`, `reference/`, and
+`tensors/` directories together. The tests use the existing CPU and CUDA
+tolerances. Without a selected bundle they use the accepted reference
+metadata and the original video and tensor environment variables.
+
+Download a published bundle by full Hugging Face dataset commit and verify
+the bundle before running the tests.
+
+```sh
+hf download "$DATASET_REPO" --repo-type dataset --revision "$DATASET_COMMIT" --local-dir "$BUNDLE"
+(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+export STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES="$BUNDLE"
+tools/ci/eg2-test-inputs.sh "$TEST_INPUTS"
+source "$TEST_INPUTS/env"
+dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg.Tests -c Release
+dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Tests -c Release
+```
+
+For model tests, `STARLING_MODELS` must point to a cache containing the pinned
+EmbeddingGemma 2 image assets. Run the CUDA test project with
+`STARLING_CUDA_TESTS=1` and the pinned CUDA libraries on an RTX 3090.
+
+To produce another fixture version, generate `videos/` with
+`make_eg2_videos.py` and an FFmpeg build with the four encoders listed in the
+script. Generate `reference/` and raw tensors with
+`run_embeddinggemma2_video.py` in the hash-locked `requirements-video.txt`
+environment using the pinned model revision and FFmpeg 8 decoder. Use
+`package_eg2_video_fixtures.py --bundle "$BUNDLE" --producer-tensors "$RAW_TENSORS"`
+to keep the arrays the tests read and write `SHA256SUMS`. Record the encoder
+version and package revisions with the bundle. Review the new reference
+outputs before publishing a new version.
+
 ### `ci/check-trx.py`
 
 Fails when a test module ran but passed nothing. `dotnet test` exits 0 when every test of a module skips; this reads the TRX reports (`-- --report-xunit-trx`) under a results directory and prints per module (the test assembly) the passed, skipped and failed counts.

@@ -18,6 +18,7 @@ namespace Starlings.TestSupport;
 /// with the pinned FFmpeg), the reference tensors (not in Git: <c>run_embeddinggemma2_video.py --tensors</c>, pinned by
 /// <c>tensors.json</c>) and the user's FFmpeg shared libraries of the adapter's major (not in Git: FFmpeg 8 from <c>fetch_eg2_ffmpeg.sh</c>, LGPL
 /// build; FFmpeg 9 for the FFmpeg 9 adapter's tests, compiled with STARLINGS_FFMPEG9).
+/// An explicit fixture bundle selects another set of video files and their matching reference outputs together.
 /// Tests that need an absent asset skip with the reason.
 /// </summary>
 internal static class EmbeddingGemma2VideoTestAssets
@@ -27,6 +28,12 @@ internal static class EmbeddingGemma2VideoTestAssets
 
     /// <summary>Directory holding the reference <c>&lt;row id&gt;.npz</c> tensors (optional; soft-token and token-embedding checks).</summary>
     public const string TensorsEnvironmentVariable = "STARLING_EMBEDDINGGEMMA2_VIDEO_TENSORS";
+
+    /// <summary>Root of a versioned bundle containing <c>reference/</c>, <c>videos/</c> and <c>tensors/</c>.</summary>
+    public const string BundleEnvironmentVariable = "STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES";
+
+    private static readonly string? BundleDirectory = Environment.GetEnvironmentVariable(BundleEnvironmentVariable)
+        is { Length: > 0 } bundle ? Path.GetFullPath(bundle) : null;
 
     /// <summary>Directory of the FFmpeg 8.x shared libraries (the adapter's own variable).</summary>
     public const string FFmpegEnvironmentVariable = EmbeddingGemma2FFmpeg.LibraryDirectoryEnvironmentVariable;
@@ -43,11 +50,13 @@ internal static class EmbeddingGemma2VideoTestAssets
     /// <summary>The fixture row that upstream embeds from a decoded array without metadata (rejected by default in C#).</summary>
     public const string NoMetadataRowId = "vid-array-no-metadata";
 
-    /// <summary>Accepted video fixtures (PR #47).</summary>
-    public static string FixtureDirectory => Path.Combine(EmbeddingGemma2TestAssets.ProtectedRoot, "video-fp32-cpu");
+    /// <summary>Reference metadata from the selected bundle or the accepted fixtures (PR #47).</summary>
+    public static string FixtureDirectory => BundleDirectory is { } bundle
+        ? Path.Combine(bundle, "reference") : Path.Combine(EmbeddingGemma2TestAssets.ProtectedRoot, "video-fp32-cpu");
 
     /// <summary>The video set: <c>$STARLING_EMBEDDINGGEMMA2_VIDEOS</c>, else <c>&lt;models&gt;/embeddinggemma-2-videos</c>.</summary>
     public static string VideosDirectory =>
+        BundleDirectory is { } bundle ? Path.Combine(bundle, "videos") :
         Environment.GetEnvironmentVariable(VideosEnvironmentVariable) is { Length: > 0 } env
             ? env
             : Path.Combine(EmbeddingGemma2TestAssets.ModelsRoot, "embeddinggemma-2-videos");
@@ -213,9 +222,15 @@ internal static class EmbeddingGemma2VideoTestAssets
     /// <summary>The tensors directory, or null with the reason.</summary>
     public static (string? Directory, string Reason) FindTensors()
     {
-        string? dir = Environment.GetEnvironmentVariable(TensorsEnvironmentVariable);
+        string? dir = BundleDirectory is { } bundle
+            ? Path.Combine(bundle, "tensors") : Environment.GetEnvironmentVariable(TensorsEnvironmentVariable);
         if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
         {
+            if (BundleDirectory is not null)
+            {
+                throw new DirectoryNotFoundException($"The selected video fixture bundle has no tensors directory at {dir}.");
+            }
+
             return (null, $"set {TensorsEnvironmentVariable} to the directory of run_embeddinggemma2_video.py --tensors output (<row id>.npz) for the soft-token and token-embedding checks.");
         }
 
@@ -377,6 +392,11 @@ internal static class EmbeddingGemma2VideoTestAssets
             string path = Path.Combine(dir, m.File);
             if (!File.Exists(path))
             {
+                if (BundleDirectory is not null)
+                {
+                    throw new FileNotFoundException("The selected video fixture bundle is missing a manifest clip.", path);
+                }
+
                 return $"video set not found ({path}); regenerate it with model-pipeline/reference/embeddinggemma2/make_eg2_videos.py --out <dir> (pinned FFmpeg GPL build, a local copy checked by fetch_eg2_ffmpeg.sh --with-gpl) and set {VideosEnvironmentVariable}.";
             }
 

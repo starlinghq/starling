@@ -2,8 +2,9 @@
 
 Nothing produced here is committed. Every frame is drawn with NumPy (PCG64 from `SEED`) and Pillow's built-in bitmap
 font, converted to Y'CbCr in NumPy with exact float64 formulas (so the encoder input does not depend on swscale or the
-CPU), and piped as raw `yuv420p` or `yuv420p10le` to a pinned FFmpeg CLI (`fetch_eg2_ffmpeg.sh --with-gpl`, GPL build:
-libx264, libx265, libvpx-vp9, libaom-av1), single-threaded for deterministic output. The videos are original works
+CPU), and piped as raw `yuv420p` or `yuv420p10le` to an FFmpeg build with libx264, libx265, libvpx-vp9 and libaom-av1,
+single-threaded for deterministic output. Pin the build and encoder dependencies when regenerating a versioned set.
+The videos are original works
 of this repository (MIT, like the rest of `model-pipeline/`).
 
 Scenes: colour bars with a moving square and a frame counter (`bars`); moving circles and rectangles on a background
@@ -35,7 +36,6 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 SEED = 20261011
-FFMPEG_BUILD = "BtbN/FFmpeg-Builds autobuild-2026-10-11-13-04, FFmpeg n8.1.3-17-gc389840894"
 
 # Kr, Kb of the two matrices used here.
 MATRICES = {"bt601": (0.299, 0.114), "bt709": (0.2126, 0.0722)}
@@ -375,11 +375,12 @@ def main() -> int:
         SPECS[:] = [s for s in SPECS if s.id in args.only]
     decoder_bin = args.decoder_bin or args.ffmpeg_bin
     records = build(args.out, args.ffmpeg_bin, decoder_bin)
+    encoder = tool_version(args.ffmpeg_bin / "ffmpeg")
     manifest = {
         "generator": "model-pipeline/reference/embeddinggemma2/make_eg2_videos.py",
         "seed": SEED,
-        "ffmpeg_build": FFMPEG_BUILD,
-        "encoder": tool_version(args.ffmpeg_bin / "ffmpeg"),
+        "ffmpeg_build": encoder,
+        "encoder": encoder,
         "framemd5_decoder": tool_version(decoder_bin / "ffmpeg"),
         "numpy": np.__version__,
         "pillow": Image.__version__,
