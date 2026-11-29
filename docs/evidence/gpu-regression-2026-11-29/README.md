@@ -55,3 +55,39 @@ at the original revisions. The CUDA harness refreshes the media cache
 when the media list or fetcher changes, including caches built before
 archive recovery. Future producer failures print the tail of the
 producer log to make missing inputs and runtime failures visible.
+
+## Image-gate rerun
+
+After the media fix merged, the [image G1/G2 rerun](image-g1-g2-rerun.md)
+at commit `38723da716b8c2c5ffd56f9a370009f1ed6f027e` passed on a Runpod
+Secure Cloud RTX 3090 in EU-CZ-1. The protected evidence was verified
+against the preceding main commit. All 19 embedding cases passed. The
+maximum absolute embedding error was 1.53e-6 against a 1e-5 bound.
+The original run passed image G3 and all other profiles' G1–G3 checks.
+
+## Soak smoke checks
+
+The first pod's 85-minute workload limit expired after three
+ten-minute smoke checks completed. The Secure Cloud pod ran the
+remaining checks on the same commit as the image-gate rerun.
+Each smoke check requires completed cycles with zero wrong outputs and
+zero runtime errors. Growth findings from these short runs are recorded
+as observations. The binding G4 protocol uses longer runs.
+
+| Profile | Completed cycles | Smoke result |
+| --- | ---: | --- |
+| E5 FP32 | 495 | Passed |
+| GLiNER2 FP32 | 294 | Passed |
+| EmbeddingGemma 2 text FP32 | 213 | Passed |
+| EmbeddingGemma 2 image FP32 | 123 | Passed |
+| EmbeddingGemma 2 video FP32 | 103 | Passed |
+| Qwen3.5 FP32x | 126 | Passed |
+| Qwen3.5 FP16x | 202 | Passed |
+
+The [combined harness results](soak-checks.tsv) contain one passed
+smoke check per profile. The growth screen flagged an unloaded RSS
+increase of 66 MB on E5, loaded GPU memory increases of 378 MB on the
+image profile and 415 MB on the video profile, and a loaded RSS increase
+of 52 MB on Qwen3.5 FP32x. GLiNER2, EmbeddingGemma 2 text, and Qwen3.5
+FP16x passed the short growth screen. Both pods were deleted and their
+absence was verified through Runpod v2 REST.
