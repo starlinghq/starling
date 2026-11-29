@@ -335,8 +335,11 @@ REF_IMG=$WORK/refs/eg2-image-release
 REF_VID=$WORK/refs/eg2-video-release
 REF_QW=$WORK/refs/qwen35-release-prompts
 fetch_media() {  # fetch_media <media list> <dir>
-    ready "$2" || { rm -rf "$2" && "$V/eg2-video/bin/python" -I model-pipeline/reference/embeddinggemma2/fetch_eg2_release_media.py \
-        --media "$1" --out "$2" && touch "$2/.complete"; }
+    local fetcher=model-pipeline/reference/embeddinggemma2/fetch_eg2_release_media.py identity
+    identity="$(sha256sum "$1" "$fetcher")" || return 1
+    if ready "$2" && [[ $(<"$2/.complete") == "$identity" ]]; then return 0; fi
+    rm -rf "$2" && "$V/eg2-video/bin/python" -I "$fetcher" --media "$1" --out "$2" &&
+        printf '%s\n' "$identity" >"$2/.complete"
 }
 fetch_ref() {  # fetch_ref <protected hosted-reference.json> <dir> <log name>: download, verify, prune
     rm -f "$2/.complete"
@@ -352,21 +355,23 @@ fetch_media "$P/embeddinggemma-2/release/video-retrieval-v1/video-media.json" "$
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The CUDA test projects, one at a time. Each is judged by its exit status, and all of them together by
-# tools/ci/check-trx.py: a module whose every test skipped (a model or input missing) fails, so a run cannot pass on
-# skipped tests.
+# tools/ci/check-trx.py, which requires a report with a passing test from every expected assembly.
 log "CUDA test projects"
 export STARLING_CUDA_TESTS=1
+trx_requirements=()
 for t in E5 Gliner2 EmbeddingGemma2 Qwen35 Kev; do
-    proj=ai-dotnet/tests/Starlings.Models.$t.Tests.Cuda
+    module=Starlings.Models.$t.Tests.Cuda
+    proj=ai-dotnet/tests/$module
+    trx_requirements+=(--require-module "$module")
     budget "tests $t"
     if dotnet build "$proj" -c Release -v q -nologo -p:RestoreLockedMode=true "${DOTNET_M[@]}" >"$OUT/tests-$t.log" 2>&1 &&
         dotnet test --project "$proj" -c Release --no-build --results-directory "$OUT/tests/$t" -- --report-xunit-trx \
             >>"$OUT/tests-$t.log" 2>&1; then r=passed; else r=failed; fi
     counts="$(awk '/^Test run summary/ { s = 1 } s && /^ *(total|failed|succeeded|skipped):/ { gsub(/^ +/, ""); printf "%s%s", sep, $0; sep = ", " }' "$OUT/tests-$t.log")"
-    record "Starlings.Models.$t.Tests.Cuda" "tests (${counts:-see tests-$t.log})" "$r"
+    record "$module" "tests (${counts:-see tests-$t.log})" "$r"
 done
 unset STARLING_CUDA_TESTS
-python3 -I tools/ci/check-trx.py "$OUT/tests" >"$OUT/trx-check.txt" 2>&1
+python3 -I tools/ci/check-trx.py "$OUT/tests" "${trx_requirements[@]}" >"$OUT/trx-check.txt" 2>&1
 trx_rc=$?
 grep -E '^\|' "$OUT/trx-check.txt" >"$OUT/trx-check.md"
 if [[ $trx_rc == 0 ]]; then
@@ -409,7 +414,10 @@ step() {
     budget "$profile $name"
     "$@" >"$logf" 2>&1 || rc=$?
     log "$profile $name: exit $rc, $((SECONDS - s)) s (CPU quota ${QUOTA_CPUS:-none}$threads; loadavg $(cut -d' ' -f1-3 /proc/loadavg))"
-    [[ $rc == 0 ]] || record "$profile" "$name" "failed (exit $rc)"
+    if [[ $rc != 0 ]]; then
+        record "$profile" "$name" "failed (exit $rc; see ${logf#"$OUT/"})"
+        tail -n 40 "$logf" >&2
+    fi
 }
 need() {  # need <profile> <check> <ready dir>: record not-run when a prepared input is missing
     ready "$3" && return 0

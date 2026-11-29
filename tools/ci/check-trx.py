@@ -3,7 +3,8 @@
 `dotnet test` exits 0 when every test of a module skips (a model, fixture or FFmpeg build that is absent makes the
 model tests skip with the reason). This reads the TRX reports (`-- --report-xunit-trx`) under a results directory,
 one report per test module, and prints per module the passed, skipped (not executed) and failed counts. It exits 1
-when any module that has tests reports 0 passed, unless the module is on the allow-list, and 2 when the directory holds
+when any module reports 0 passed, unless all its tests skipped and it is on the allow-list, or when a required module
+has no report. It exits 2 when the directory holds
 no TRX report at all (the run did not happen). Failed tests are reported too, but `dotnet test`'s own exit status
 already fails a run with a failed test.
 
@@ -95,7 +96,7 @@ def read_allow(path: Path | None) -> dict[str, str]:
     return allow
 
 
-def check(results: Path, allow: dict[str, str]) -> tuple[int, list[str]]:
+def check(results: Path, allow: dict[str, str], required: set[str] | None = None) -> tuple[int, list[str]]:
     """Exit status and the report lines (a markdown table)."""
     reports = sorted(results.rglob("*.trx")) if results.is_dir() else []
     if not reports:
@@ -118,12 +119,13 @@ def check(results: Path, allow: dict[str, str]) -> tuple[int, list[str]]:
     bad: list[str] = []
     for name in sorted(modules):
         c = modules[name]
-        if c.total == 0:
-            verdict = "no tests"
-        elif c.failed:
+        if c.failed:
             verdict = "FAILED (failed tests)"
             bad.append(name)
-        elif c.passed == 0 and name in allow:
+        elif c.total == 0:
+            verdict = "FAILED (no tests reported)"
+            bad.append(name)
+        elif c.passed == 0 and c.skipped == c.total and name in allow:
             verdict = f"allowed to pass nothing: {allow[name]}"
         elif c.passed == 0:
             verdict = "FAILED (0 passed: every test skipped)"
@@ -131,6 +133,9 @@ def check(results: Path, allow: dict[str, str]) -> tuple[int, list[str]]:
         else:
             verdict = "ok"
         lines.append(f"| `{name}` | {c.passed} | {c.skipped} | {c.failed} | {verdict} |")
+    for name in sorted((required or set()) - modules.keys()):
+        lines.append(f"| `{name}` | 0 | 0 | 0 | FAILED (missing TRX report) |")
+        bad.append(name)
     for entry in unreadable:
         lines.append(f"\ncheck-trx: unreadable TRX report {entry}")
     unused = sorted(set(allow) - set(modules))
@@ -140,7 +145,7 @@ def check(results: Path, allow: dict[str, str]) -> tuple[int, list[str]]:
     if bad:
         lines.append(f"\ncheck-trx: {len(bad)} module(s) failed: {', '.join(bad)}")
     else:
-        lines.append(f"\ncheck-trx: {len(modules)} module(s), every module with tests passed at least one test")
+        lines.append(f"\ncheck-trx: checked {len(modules)} module(s)")
     return status, lines
 
 
@@ -149,13 +154,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("results", type=Path, help="directory searched recursively for *.trx")
     parser.add_argument("--allow", type=Path, default=DEFAULT_ALLOW, help="allow-list file (default %(default)s)")
     parser.add_argument("--summary", type=Path, help="also append the table to this markdown file")
+    parser.add_argument("--require-module", action="append", default=[], metavar="NAME",
+                        help="require a TRX report for this test assembly (repeatable)")
     args = parser.parse_args(argv)
     try:
         allow = read_allow(args.allow)
     except ValueError as error:
         print(f"check-trx: {error}", file=sys.stderr)
         return 2
-    status, lines = check(args.results, allow)
+    status, lines = check(args.results, allow, set(args.require_module))
     text = "\n".join(lines) + "\n"
     print(text, end="")
     if args.summary is not None:

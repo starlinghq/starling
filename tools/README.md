@@ -167,10 +167,10 @@ CI: `qualification` job `model-tests`. Also used by `cuda-qualification-local.sh
 Fails when a test module ran but passed nothing. `dotnet test` exits 0 when every test of a module skips; this reads the TRX reports (`-- --report-xunit-trx`) under a results directory and prints per module (the test assembly) the passed, skipped and failed counts.
 
 ```sh
-python3 -I tools/ci/check-trx.py <results dir> [--allow <file>] [--summary <markdown file>]
+python3 -I tools/ci/check-trx.py <results dir> [--require-module <assembly>] [--allow <file>] [--summary <markdown file>]
 ```
 
-Exit 1 when a module with tests has 0 passed or a failed test, 2 when there is no TRX report or the allow-list is malformed, 0 otherwise. `--allow` (default `tools/ci/trx-allow-zero.txt`) lists modules that may pass nothing, one per line with the reason; it is empty, because every module of `AI.slnx` has tests that run without models. `--summary` appends the table to a markdown file (the step summary). Tests: `tools/tests/test_check_trx.py`.
+Exit 1 when an expected assembly has no report or a report has zero tests, zero passes, or a failed test. Exit 2 when there are no TRX reports or the allow-list is malformed. Exit 0 otherwise. Repeat `--require-module` for each expected assembly name without `.dll`. The CUDA harness supplies all five assemblies. `--allow` (default `tools/ci/trx-allow-zero.txt`) exempts named modules whose reported tests all skipped. Give one reason per module. `--summary` appends the table to a Markdown file. The regression tests are in `tools/tests/test_check_trx.py`.
 
 CI: `qualification` job `model-tests`. Also used by `cuda-qualification-local.sh`.
 
