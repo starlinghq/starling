@@ -158,9 +158,44 @@ Prepares the EmbeddingGemma 2 test inputs that are not in the repository but hav
 tools/ci/eg2-test-inputs.sh <dir>   # then: source <dir>/env
 ```
 
-Under `<dir>`: `images/` (`STARLING_EMBEDDINGGEMMA2_IMAGES`; `make_eg2_images.py` with numpy and Pillow from the hash-locked `model-pipeline/reference/embeddinggemma2/requirements.txt`, every file checked against the protected `image-fp32-cpu/images.json`), `ffmpeg8/` and `ffmpeg9/` (`STARLING_FFMPEG_DIR`, `STARLING_FFMPEG9_DIR`; the pinned FFmpeg 8.1 and 9.0 LGPL builds that `release-gates.sh` uses, checked by SHA-256), `release-videos/` (`STARLING_EMBEDDINGGEMMA2_RELEASE_VIDEOS`; the four P-030 release videos from Wikimedia Commons, checked by SHA-1, size and SHA-256) and `env` with the `export` lines. Not prepared, for lack of a reproducible source: the 22 synthetic fixture videos (`STARLING_EMBEDDINGGEMMA2_VIDEOS`; `make_eg2_videos.py` needs an FFmpeg GPL build that upstream deleted) and the reference tensors. A part already prepared is kept; the images are verified on every run. Needs `uv`, `curl` and network access.
+Under `<dir>`: `images/` (`STARLING_EMBEDDINGGEMMA2_IMAGES`; `make_eg2_images.py` with numpy and Pillow from the hash-locked `model-pipeline/reference/embeddinggemma2/requirements.txt`, every file checked against the protected `image-fp32-cpu/images.json`), `ffmpeg8/` and `ffmpeg9/` (`STARLING_FFMPEG_DIR`, `STARLING_FFMPEG9_DIR`; the pinned FFmpeg 8.1 and 9.0 LGPL builds that `release-gates.sh` uses, checked by SHA-256), `release-videos/` (`STARLING_EMBEDDINGGEMMA2_RELEASE_VIDEOS`; the four P-030 release videos from Wikimedia Commons, checked by SHA-1, size and SHA-256) and `env` with the `export` lines. Provide the synthetic video clips and their matching reference tensors through the fixture bundle described below. A part already prepared is kept; the images are verified on every run. Needs `uv`, `curl` and network access.
 
 CI: `qualification` job `model-tests`. Also used by `cuda-qualification-local.sh`.
+
+### EmbeddingGemma 2 video fixture bundles
+
+Set `STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES` to the absolute path of a verified
+bundle. The decoder and model tests read its `videos/`, `reference/`, and
+`tensors/` directories together. The tests use the existing CPU and CUDA
+tolerances. Without a selected bundle they use the accepted reference
+metadata and the original video and tensor environment variables.
+
+Download a published bundle by full Hugging Face dataset commit and verify
+the bundle before running the tests.
+
+```sh
+hf download "$DATASET_REPO" --repo-type dataset --revision "$DATASET_COMMIT" --local-dir "$BUNDLE"
+(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+export STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES="$BUNDLE"
+tools/ci/eg2-test-inputs.sh "$TEST_INPUTS"
+source "$TEST_INPUTS/env"
+dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg.Tests -c Release
+dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Tests -c Release
+```
+
+For model tests, `STARLING_MODELS` must point to a cache containing the pinned
+EmbeddingGemma 2 image assets. Run the CUDA test project with
+`STARLING_CUDA_TESTS=1` and the pinned CUDA libraries on an RTX 3090.
+
+To produce another fixture version, generate `videos/` with
+`make_eg2_videos.py` and an FFmpeg build with the four encoders listed in the
+script. Generate `reference/` and raw tensors with
+`run_embeddinggemma2_video.py` in the hash-locked `requirements-video.txt`
+environment using the pinned model revision and FFmpeg 8 decoder. Use
+`package_eg2_video_fixtures.py --bundle "$BUNDLE" --producer-tensors "$RAW_TENSORS"`
+to keep the arrays the tests read and write `SHA256SUMS`. Record the encoder
+version and package revisions with the bundle. Review the new reference
+outputs before publishing a new version.
 
 ### `ci/check-trx.py`
 

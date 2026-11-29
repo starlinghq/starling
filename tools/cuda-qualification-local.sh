@@ -21,6 +21,8 @@
 #                        the CUDA contracts cover) with driver 580 or later.
 #   STARLING_MODELS      required: the verified model cache (tools/acquire-models.sh downloads what is missing and
 #                        verifies every file's size and SHA-256).
+#   STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES
+#                        a versioned EmbeddingGemma 2 video test bundle (reference/, videos/, tensors/).
 #   STARLING_EMBEDDINGGEMMA2_VIDEO_TENSORS
 #                        the EmbeddingGemma 2 video reference tensors (run_embeddinggemma2_video.py --tensors) for the
 #                        CUDA test projects; they have no reproducible public source, so the run records `not-run`
@@ -323,7 +325,13 @@ else
 fi
 FF8="${STARLING_FFMPEG_DIR:-$CACHE/eg2-test-inputs/missing-ffmpeg8}"
 FF9="${STARLING_FFMPEG9_DIR:-$CACHE/eg2-test-inputs/missing-ffmpeg9}"
-if [[ -z ${STARLING_EMBEDDINGGEMMA2_VIDEO_TENSORS:-} || ! -d ${STARLING_EMBEDDINGGEMMA2_VIDEO_TENSORS:-} ]]; then
+if [[ -n ${STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES:-} ]]; then
+    bundle=$STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES
+    if [[ ! -d $bundle/reference || ! -d $bundle/videos || ! -d $bundle/tensors ]]; then
+        record all "test inputs (STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES)" \
+            "failed (expected reference/, videos/ and tensors/ in the selected bundle)"
+    fi
+elif [[ ! -d ${STARLING_EMBEDDINGGEMMA2_VIDEO_TENSORS:-} ]]; then
     record all "test inputs (STARLING_EMBEDDINGGEMMA2_VIDEO_TENSORS)" \
         "not-run (set it to the run_embeddinggemma2_video.py --tensors output; the EmbeddingGemma 2 video CUDA tests need it)"
 fi
