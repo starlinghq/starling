@@ -51,5 +51,7 @@ release producer's 80-million-pixel limit after recovering the archive.
 The fetcher now checks Commons history for the pinned timestamp if the
 current file differs. It verifies the archive's hash, size and license
 metadata before using its URL. Protected fixtures and tolerances remain
-at the original revisions. Future producer failures print the tail of
-the producer log to make missing inputs and runtime failures visible.
+at the original revisions. The CUDA harness refreshes the media cache
+when the media list or fetcher changes, including caches built before
+archive recovery. Future producer failures print the tail of the
+producer log to make missing inputs and runtime failures visible.

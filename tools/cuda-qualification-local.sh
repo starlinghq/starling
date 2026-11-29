@@ -335,8 +335,11 @@ REF_IMG=$WORK/refs/eg2-image-release
 REF_VID=$WORK/refs/eg2-video-release
 REF_QW=$WORK/refs/qwen35-release-prompts
 fetch_media() {  # fetch_media <media list> <dir>
-    ready "$2" || { rm -rf "$2" && "$V/eg2-video/bin/python" -I model-pipeline/reference/embeddinggemma2/fetch_eg2_release_media.py \
-        --media "$1" --out "$2" && touch "$2/.complete"; }
+    local fetcher=model-pipeline/reference/embeddinggemma2/fetch_eg2_release_media.py identity
+    identity="$(sha256sum "$1" "$fetcher")" || return 1
+    if ready "$2" && [[ $(<"$2/.complete") == "$identity" ]]; then return 0; fi
+    rm -rf "$2" && "$V/eg2-video/bin/python" -I "$fetcher" --media "$1" --out "$2" &&
+        printf '%s\n' "$identity" >"$2/.complete"
 }
 fetch_ref() {  # fetch_ref <protected hosted-reference.json> <dir> <log name>: download, verify, prune
     rm -f "$2/.complete"
