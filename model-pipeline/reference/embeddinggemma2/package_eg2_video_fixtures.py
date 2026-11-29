@@ -22,7 +22,7 @@ def package(bundle: Path, producer_tensors: Path) -> None:
         if not row["videos"]:
             continue
         row_id = row["id"]
-        if not re.fullmatch(r"[a-z0-9-]+", row_id):
+        if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", row_id):
             raise ValueError(f"Invalid reference row id: {row_id!r}")
         arrays = ["token_embeddings", *(f"video{k}_soft_tokens" for k in range(len(row["videos"])))]
         with (
