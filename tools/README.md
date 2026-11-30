@@ -170,22 +170,30 @@ bundle. The decoder and model tests read its `videos/`, `reference/`, and
 tolerances. Without a selected bundle they use the accepted reference
 metadata and the original video and tensor environment variables.
 
-Download a published bundle by full Hugging Face dataset commit and verify
-the bundle before running the tests.
+Qualification uses the private Hugging Face dataset
+`Starlinghq/embeddinggemma-2-video-fixtures` at revision
+`0fd1580b2df78714ba2eee85b7bf147ebbdfdeec`. Use the Hugging Face CLI (`hf`)
+with `HF_TOKEN` set in the runner environment to a credential with dataset
+read access. The fetch script pins the revision and verifies the checksum
+manifest and all 64 files it lists. For a qualification run, use a fresh
+download directory and set the fixture path after verification succeeds.
 
 ```sh
-hf download "$DATASET_REPO" --repo-type dataset --revision "$DATASET_COMMIT" --local-dir "$BUNDLE"
-(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
-export STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES="$BUNDLE"
+BUNDLE=$(mktemp -d)
+tools/ci/fetch-eg2-video-fixtures.sh "$BUNDLE" && export STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES="$BUNDLE"
 tools/ci/eg2-test-inputs.sh "$TEST_INPUTS"
 source "$TEST_INPUTS/env"
 dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg.Tests -c Release
+dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg9.Tests -c Release
 dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Tests -c Release
 ```
 
 For model tests, `STARLING_MODELS` must point to a cache containing the pinned
 EmbeddingGemma 2 image assets. Run the CUDA test project with
-`STARLING_CUDA_TESTS=1` and the pinned CUDA libraries on an RTX 3090.
+`STARLING_CUDA_TESTS=1` and the pinned CUDA libraries on an RTX 3090, or run
+`cuda-qualification-local.sh` with the same fixture path. For qualification,
+collect TRX reports with `-- --report-xunit-trx` and check the decoder,
+preprocessing, sampling and parity results for fixture-related skips.
 
 To produce another fixture version, generate `videos/` with
 `make_eg2_videos.py` and an FFmpeg build with the four encoders listed in the
