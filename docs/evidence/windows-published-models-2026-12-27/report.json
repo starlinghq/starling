@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "commit": "6a67ee2a5dcd1187aed218181891c521eb162ae8",
+  "package_version": "0.5.0",
+  "os": {
+    "Caption": "Microsoft Windows Server 2025 Datacenter",
+    "Version": "10.0.26100",
+    "BuildNumber": "26100"
+  },
+  "cpu": [
+    {
+      "Name": "Intel(R) Xeon(R) 6973P-C",
+      "NumberOfCores": 2,
+      "NumberOfLogicalProcessors": 4
+    }
+  ],
+  "architecture": "X64",
+  "started_utc": "2026-12-27T17:47:26.1386166Z",
+  "offline_check": "HTTP/HTTPS/ALL_PROXY point at a closed port; not network isolation",
+  "quickstart_matches_readme_to_3_decimals": true,
+  "commands": [
+    {
+      "name": "dotnet-info",
+      "arguments": [
+        "--info"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "restore-Quickstart",
+      "arguments": [
+        "restore",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\Quickstart\\Quickstart.csproj",
+        "--configfile",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\NuGet.Config",
+        "--force-evaluate",
+        "-p:StarlingsVersion=0.5.0"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "build-Quickstart",
+      "arguments": [
+        "build",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\Quickstart\\Quickstart.csproj",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--disable-build-servers",
+        "-m:2",
+        "-p:StarlingsVersion=0.5.0"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "quickstart-download-and-run",
+      "arguments": [
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\Quickstart\\bin\\Release\\net10.0\\Quickstart.dll"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "quickstart-offline",
+      "arguments": [
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\Quickstart\\bin\\Release\\net10.0\\Quickstart.dll"
+      ],
+      "offline": true,
+      "exit_code": 0
+    },
+    {
+      "name": "restore-E5Search",
+      "arguments": [
+        "restore",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\E5Search\\E5Search.csproj",
+        "--configfile",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\NuGet.Config",
+        "--force-evaluate",
+        "-p:StarlingsVersion=0.5.0"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "build-E5Search",
+      "arguments": [
+        "build",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\E5Search\\E5Search.csproj",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--disable-build-servers",
+        "-m:2",
+        "-p:StarlingsVersion=0.5.0"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "download-E5Search",
+      "arguments": [
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\E5Search\\bin\\Release\\net10.0\\E5Search.dll",
+        "download",
+        "--cache",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\models"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "offline-E5Search",
+      "arguments": [
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\E5Search\\bin\\Release\\net10.0\\E5Search.dll",
+        "search",
+        "--cache",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\models"
+      ],
+      "offline": true,
+      "exit_code": 0
+    },
+    {
+      "name": "restore-Gliner2Ner",
+      "arguments": [
+        "restore",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\Gliner2Ner\\Gliner2Ner.csproj",
+        "--configfile",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\NuGet.Config",
+        "--force-evaluate",
+        "-p:StarlingsVersion=0.5.0"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "build-Gliner2Ner",
+      "arguments": [
+        "build",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\Gliner2Ner\\Gliner2Ner.csproj",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--disable-build-servers",
+        "-m:2",
+        "-p:StarlingsVersion=0.5.0"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "download-Gliner2Ner",
+      "arguments": [
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\Gliner2Ner\\bin\\Release\\net10.0\\Gliner2Ner.dll",
+        "download",
+        "--cache",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\models"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "offline-Gliner2Ner",
+      "arguments": [
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\Gliner2Ner\\bin\\Release\\net10.0\\Gliner2Ner.dll",
+        "extract",
+        "--cache",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\models"
+      ],
+      "offline": true,
+      "exit_code": 0
+    },
+    {
+      "name": "restore-QwenChat",
+      "arguments": [
+        "restore",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\QwenChat\\QwenChat.csproj",
+        "--configfile",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\NuGet.Config",
+        "--force-evaluate",
+        "-p:StarlingsVersion=0.5.0"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "build-QwenChat",
+      "arguments": [
+        "build",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\QwenChat\\QwenChat.csproj",
+        "-c",
+        "Release",
+        "--no-restore",
+        "--disable-build-servers",
+        "-m:2",
+        "-p:StarlingsVersion=0.5.0"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "download-QwenChat",
+      "arguments": [
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\QwenChat\\bin\\Release\\net10.0\\QwenChat.dll",
+        "download",
+        "--cache",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\models"
+      ],
+      "offline": false,
+      "exit_code": 0
+    },
+    {
+      "name": "offline-QwenChat",
+      "arguments": [
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\apps\\QwenChat\\bin\\Release\\net10.0\\QwenChat.dll",
+        "ask",
+        "--cache",
+        "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\starling-model-report-77dbc999e15a42eabae72f8ba2fd7e98\\models",
+        "--max-new",
+        "64",
+        "What is the capital of France? Answer in one sentence."
+      ],
+      "offline": true,
+      "exit_code": 0
+    }
+  ],
+  "failures": [],
+  "completed_utc": "2026-12-27T17:49:19.5625259Z",
+  "passed": true
+}
