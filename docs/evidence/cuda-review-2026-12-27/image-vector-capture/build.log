@@ -1,0 +1,9 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Repro -> /home/mark/Projects/starling/artifacts/outstanding-2026-12-27/image-repro/bin/Release/net10.0/Repro.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:05.63

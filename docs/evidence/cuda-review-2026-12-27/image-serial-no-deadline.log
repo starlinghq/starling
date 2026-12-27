@@ -1,0 +1,29 @@
+[embeddinggemma2-image] verifying files (SHA-256, offline)...
+[embeddinggemma2-image] session memory settings: vision: cpu_memory_arena=on, trim_native_heap_on_release=on, dedicated_run_threads=off, trim_native_heap_after_load=off, trim_native_heap_after_run=off; multimodal text: cpu_memory_arena=on, trim_native_heap_on_release=on, dedicated_run_threads=off, trim_native_heap_after_load=off, trim_native_heap_after_run=off
+[embeddinggemma2-image] cycle 0 t=7s load 4622 ms, 5 requests p50 122.3 ms, loaded rss_anon 1161 MB, unloaded rss_anon 646 MB, managed 113.4 MB
+[embeddinggemma2-image] cycle 1 t=12s load 3527 ms, 5 requests p50 127.6 ms, loaded rss_anon 1607 MB, unloaded rss_anon 728 MB, managed 192.2 MB
+[embeddinggemma2-image] cycle 2 t=16s load 3558 ms, 5 requests p50 127.8 ms, loaded rss_anon 1646 MB, unloaded rss_anon 798 MB, managed 192.2 MB
+[embeddinggemma2-image] cycle 3 t=21s load 3550 ms, 5 requests p50 134.9 ms, loaded rss_anon 1664 MB, unloaded rss_anon 795 MB, managed 192.2 MB
+[embeddinggemma2-image] cycle 4 t=27s load 4850 ms, 5 requests p50 129.0 ms, loaded rss_anon 1675 MB, unloaded rss_anon 804 MB, managed 192.2 MB
+[embeddinggemma2-image] cycle 5 t=31s load 3532 ms, 5 requests p50 133.1 ms, loaded rss_anon 1657 MB, unloaded rss_anon 794 MB, managed 191.2 MB
+[embeddinggemma2-image] cycle 6 t=36s load 3455 ms, 5 requests p50 127.3 ms, loaded rss_anon 1702 MB, unloaded rss_anon 805 MB, managed 191.2 MB
+[embeddinggemma2-image] cycle 7 t=40s load 3507 ms, 5 requests p50 128.6 ms, loaded rss_anon 1711 MB, unloaded rss_anon 797 MB, managed 191.1 MB
+[embeddinggemma2-image] cycle 8 t=45s load 3454 ms, 5 requests p50 128.5 ms, loaded rss_anon 1720 MB, unloaded rss_anon 805 MB, managed 191.1 MB
+[embeddinggemma2-image] cycle 9 t=49s load 3403 ms, 5 requests p50 131.3 ms, loaded rss_anon 1729 MB, unloaded rss_anon 799 MB, managed 191.1 MB
+[embeddinggemma2-image] cycle 10 t=53s load 3466 ms, 5 requests p50 127.8 ms, loaded rss_anon 1758 MB, unloaded rss_anon 809 MB, managed 191.1 MB
+[embeddinggemma2-image] cycle 11 t=58s load 3524 ms, 5 requests p50 129.1 ms, loaded rss_anon 1727 MB, unloaded rss_anon 798 MB, managed 191.1 MB
+[embeddinggemma2-image] cycle 12 t=62s load 3486 ms, 5 requests p50 127.6 ms, loaded rss_anon 1695 MB, unloaded rss_anon 806 MB, managed 191.1 MB
+[embeddinggemma2-image] cycle 13 t=67s load 3516 ms, 5 requests p50 131.6 ms, loaded rss_anon 1702 MB, unloaded rss_anon 783 MB, managed 191.4 MB
+[embeddinggemma2-image] cycle 14 t=71s load 3525 ms, 5 requests p50 130.7 ms, loaded rss_anon 1723 MB, unloaded rss_anon 784 MB, managed 191.4 MB
+[embeddinggemma2-image] cycle 15 t=76s load 3582 ms, 5 requests p50 131.4 ms, loaded rss_anon 1666 MB, unloaded rss_anon 784 MB, managed 191.4 MB
+[embeddinggemma2-image] cycle 16 t=80s load 3575 ms, 5 requests p50 128.8 ms, loaded rss_anon 1678 MB, unloaded rss_anon 785 MB, managed 191.4 MB
+[embeddinggemma2-image] cycle 17 t=85s load 3552 ms, 5 requests p50 135.8 ms, loaded rss_anon 1695 MB, unloaded rss_anon 784 MB, managed 191.4 MB
+[embeddinggemma2-image] cycle 18 t=89s load 3530 ms, 5 requests p50 128.1 ms, loaded rss_anon 1712 MB, unloaded rss_anon 788 MB, managed 191.4 MB
+[embeddinggemma2-image] cycle 19 t=94s load 3538 ms, 5 requests p50 128.1 ms, loaded rss_anon 1707 MB, unloaded rss_anon 786 MB, managed 191.4 MB
+[embeddinggemma2-image] cycle 20 t=98s load 3488 ms, 5 requests p50 128.1 ms, loaded rss_anon 1751 MB, unloaded rss_anon 787 MB, managed 191.2 MB
+[embeddinggemma2-image] cycle 21 t=103s load 3482 ms, 5 requests p50 128.8 ms, loaded rss_anon 1698 MB, unloaded rss_anon 787 MB, managed 191.2 MB
+[embeddinggemma2-image] cycle 22 t=107s load 3707 ms, 5 requests p50 127.2 ms, loaded rss_anon 1673 MB, unloaded rss_anon 784 MB, managed 191.2 MB
+[embeddinggemma2-image] cycle 23 t=112s load 3607 ms, 5 requests p50 129.6 ms, loaded rss_anon 1673 MB, unloaded rss_anon 785 MB, managed 191.2 MB
+[embeddinggemma2-image] cycle 24 t=116s load 3603 ms, 5 requests p50 128.7 ms, loaded rss_anon 1708 MB, unloaded rss_anon 785 MB, managed 191.2 MB
+[embeddinggemma2-image] cycle 25 t=121s load 3581 ms, 5 requests p50 127.9 ms, loaded rss_anon 1669 MB, unloaded rss_anon 785 MB, managed 191.2 MB
+[embeddinggemma2-image] PASS: every gating settled series plateaus after warmup; no wrong output or error; wrote artifacts/outstanding-2026-12-27/image-serial-no-deadline/embeddinggemma2-image-20261227T181303Z.json and .md
