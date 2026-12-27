@@ -247,6 +247,8 @@ This is the contract of profile `embeddinggemma-2/video-fp32-cpu` (video and int
 
 These are the contracts of profiles `embeddinggemma-2/onnx-fp32-cuda` (text) and `embeddinggemma-2/image-fp32-cuda` (images), Stable since 2026-10-16, and `embeddinggemma-2/video-fp32-cuda` (videos), Stable since 2026-10-17. Each is its CPU contract above, with these differences. The statuses are the registry manifests' and `EmbeddingGemma2Capabilities.ProfileCapabilities`, which a test keeps equal key for key.
 
+**Open image repeatability issue [#364](https://github.com/starlinghq/starling/issues/364):** the 2026-12-27 RTX 3090 smoke soak returned two embeddings differing from the first-cycle same-provider reference by up to `1.216e-4`, above the unchanged `1e-4` soak bound. The protected image G1/G2/G3 comparisons passed. The failure is intermittent and unresolved; passing reruns do not establish a repair. [Raw evidence and reproducer](https://github.com/starlinghq/starling/blob/main/docs/evidence/cuda-review-2026-12-27/README.md).
+
 | Item | Contract |
 | --- | --- |
 | Profiles | `embeddinggemma-2/onnx-fp32-cuda`, `embeddinggemma-2/image-fp32-cuda` and `embeddinggemma-2/video-fp32-cuda` (registry manifests under `model-pipeline/registry/embeddinggemma-2/`). The same models, graphs and tokenizer as the CPU profiles. |
