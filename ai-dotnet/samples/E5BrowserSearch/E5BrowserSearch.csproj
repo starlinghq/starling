@@ -24,8 +24,8 @@
     <PackageReference Include="Starlings.Models.E5.Browser" Version="$(StarlingsVersion)" />
     <!-- Optional: WebGPU. Remove it (and the WebGPU option in Search.razor) to ship only the WASM backend. -->
     <PackageReference Include="Starlings.Runtime.OnnxWeb.WebGpu" Version="$(StarlingsVersion)" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.12" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.12" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
