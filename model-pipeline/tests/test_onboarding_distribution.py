@@ -48,11 +48,30 @@ def package_feed(tmp_path, *, altered=None):
 def test_inspects_all_committed_packages_and_exact_sibling_dependencies(tmp_path):
     feed, selected = package_feed(tmp_path)
     records = distribution._inspect_packages(feed, selected, "a" * 40)
-    assert len(records) == len(distribution.PACKAGES) == 7
+    assert len(records) == len(distribution.PACKAGES) == 9
     assert distribution.TOKENIZER not in {record["id"] for record in records}
     assert all(record["source_commit"] == "a" * 40 for record in records)
     assert all(len(record["sha256"]) == 64 for record in records)
     assert records[-1]["dependencies"]["Starlings.Tokenizers"] == "[0.3.0-preview.99]"
+
+
+def test_distribution_package_closure_matches_current_project_dependencies():
+    root = Path(__file__).resolve().parents[2]
+    selected = distribution._versions(root)
+    central = {
+        item.attrib["Include"]: item.attrib["Version"]
+        for item in ET.parse(root / "ai-dotnet/Directory.Packages.props").iter("PackageVersion")
+    }
+    expected = distribution._dependencies(selected)
+    for name, relative in distribution.PACKAGES.items():
+        project = ET.parse(root / relative / f"{name}.csproj")
+        siblings = {Path(item.attrib["Include"]).stem for item in project.iter("ProjectReference")}
+        assert siblings <= set(distribution.PACKAGES), f"{name} has an unpacked sibling"
+        dependencies = {sibling: f"[{selected[sibling]}]" for sibling in siblings}
+        dependencies.update(
+            {item.attrib["Include"]: central[item.attrib["Include"]] for item in project.iter("PackageReference")}
+        )
+        assert expected[name] == dependencies, name
 
 
 def test_rejects_package_without_exact_sibling_pin(tmp_path):
@@ -98,6 +117,20 @@ def test_consumer_restore_graph_verifies_packed_bytes(tmp_path):
     assert graph["only_packages"] is True
     assert graph["packed_package_bytes_verified"] is True
     assert graph["tokenizer_package_bytes_verified"] is True
+
+
+def test_qwen3_consumer_requires_its_own_model_package(tmp_path):
+    path, feed, selected, libraries = graph_fixture(tmp_path)
+    with pytest.raises(PipelineError, match="missing its typed model"):
+        distribution._consumer_graph(path, feed, selected, "onnx", TOKENIZER_HASH, distribution.QWEN3_MODEL)
+    package = feed / f"{distribution.QWEN3_MODEL}.{selected[distribution.QWEN3_MODEL]}.nupkg"
+    libraries[f"{distribution.QWEN3_MODEL}/{selected[distribution.QWEN3_MODEL]}"] = {
+        "type": "package",
+        "sha512": base64.b64encode(hashlib.sha512(package.read_bytes()).digest()).decode(),
+    }
+    path.write_text(json.dumps({"libraries": libraries}))
+    graph = distribution._consumer_graph(path, feed, selected, "onnx", TOKENIZER_HASH, distribution.QWEN3_MODEL)
+    assert distribution.QWEN3_MODEL in graph["libraries"]
 
 
 @pytest.mark.parametrize(
@@ -178,6 +211,17 @@ def test_seed_rejects_source_corruption(tmp_path):
         distribution._seed(candidate, source, tmp_path / "model", bundle=False)
 
 
+def test_qwen3_seed_verifies_external_graph_data(tmp_path):
+    source, candidate = seed_fixture(tmp_path)
+    contents = b"external graph data"
+    (source / "model.onnx.data").write_bytes(b"corrupt data")
+    candidate["behavior"]["hosting"] = {
+        "files": [{"path": "model.onnx.data", "size": len(contents), "sha256": hashlib.sha256(contents).hexdigest()}]
+    }
+    with pytest.raises(PipelineError, match="seed mismatch: model.onnx.data"):
+        distribution._seed_qwen3(candidate, source, tmp_path / "model")
+
+
 def test_bundle_seed_rejects_wrong_original_identity(tmp_path):
     source, candidate = seed_fixture(tmp_path)
     (source / "bundle-lock.json").write_text(
@@ -231,6 +275,7 @@ def test_distribution_is_inserted_and_review_includes_its_result(tmp_path, monke
         Stage(name, (), {}, {}, callback) for name in ("assets", "reference", "onnx", "dotnet", "evaluate", "review")
     ]
     recipe = {
+        "plugin": "bert-onnx-cpu-v1",
         "manifest": "candidate.json",
         "reference_corpus": "corpus.jsonl",
         "reference_environment": "requirements.txt",
@@ -260,6 +305,24 @@ def test_distribution_is_inserted_and_review_includes_its_result(tmp_path, monke
 def test_distribution_rejects_incomplete_plans(tmp_path):
     with pytest.raises(PipelineError, match="complete candidate stages"):
         distribution.append_distribution([], recipe={}, repo_root=tmp_path, snapshot=tmp_path, threads=2, timeout=10)
+
+
+@pytest.mark.parametrize("plugin", ["kev-onnx-cpu-v1", "whisper-onnx-cpu-v1", "ppocr-onnx-cpu-v1"])
+def test_unimplemented_distribution_routes_do_not_fall_back_to_bert(tmp_path, monkeypatch, plugin):
+    monkeypatch.setattr(distribution, "load_candidate", lambda path: {"runtime": {"backend": "onnx"}})
+    stages = [
+        Stage(name, (), {}, {}, lambda out, deps: {})
+        for name in ("assets", "reference", "onnx", "dotnet", "evaluate", "review")
+    ]
+    with pytest.raises(PipelineError, match=f"not implemented for onboarding plugin {plugin}"):
+        distribution.append_distribution(
+            stages,
+            recipe={"plugin": plugin, "manifest": "candidate.json", "reference_corpus": "corpus.jsonl"},
+            repo_root=tmp_path,
+            snapshot=tmp_path,
+            threads=2,
+            timeout=10,
+        )
 
 
 @pytest.mark.parametrize("plugin_name", ["bert-onnx-cpu-v1", "qwen-genai-cpu-v1", "e5-onnx-cpu-v1", "kev-onnx-cpu-v1"])
@@ -328,16 +391,34 @@ def test_committed_source_guard_refuses_untracked_or_modified_inputs(tmp_path):
         distribution._assert_committed_code(root, {untracked}, 10)
 
 
-def test_consumer_runs_after_clone_and_isolated_package_caches_are_removed(tmp_path, monkeypatch):
-    from model_pipeline import onboarding_bert
+@pytest.mark.parametrize("route", ["bert", "qwen3-embedding", "qwen3-reranker"])
+def test_consumer_runs_after_clone_and_isolated_package_caches_are_removed(tmp_path, monkeypatch, route):
+    from model_pipeline import onboarding_bert, onboarding_qwen3_embedding
 
     snapshot, candidate = seed_fixture(tmp_path)
     candidate["runtime"] = {"backend": "onnx"}
+    qwen3 = route != "bert"
+    build = tmp_path / "build"
+    release = build / "release"
+    release.mkdir(parents=True)
+    if qwen3:
+        candidate["id"] = route
+        candidate["task"] = "embeddings" if route == "qwen3-embedding" else "reranking"
+        hosted = []
+        for name, contents in (("model.onnx", b"released graph"), ("model.onnx.data", b"external graph data")):
+            (release / name).write_bytes(contents)
+            hosted.append({"path": name, "size": len(contents), "sha256": hashlib.sha256(contents).hexdigest()})
+        candidate["behavior"]["hosting"] = {"files": hosted}
+        shutil.copyfile(snapshot / "tokenizer.json", release / "tokenizer.json")
+    (build / "build.json").write_text('{"stage":"build"}')
+    onnx = tmp_path / "onnx"
+    onnx.mkdir()
+    (onnx / "verify.json").write_text('{"stage":"onnx"}')
     root = tmp_path / "repo"
     root.mkdir()
     for name in ("candidate.json", "corpus.jsonl", "requirements.txt", "source.txt", "global.json"):
         (root / name).write_text("test")
-    program = root / distribution.TOOLS["onnx"]
+    program = root / (distribution.QWEN3_TOOL if qwen3 else distribution.TOOLS["onnx"])
     program.parent.mkdir(parents=True)
     program.write_text("committed consumer program")
     tool_main = root / distribution.TOOL_MAIN
@@ -354,6 +435,17 @@ def test_consumer_runs_after_clone_and_isolated_package_caches_are_removed(tmp_p
     )
     monkeypatch.setattr(distribution, "_consumer_graph", lambda *args: {"only_packages": True})
     monkeypatch.setattr(onboarding_bert, "evaluate_development", lambda *args: {"status": "passed"})
+
+    def compare_qwen3(actual_candidate, reference, actual_build, verify, dotnet):
+        assert qwen3
+        assert actual_candidate is candidate
+        assert reference == {}
+        assert actual_build == {"stage": "build"}
+        assert verify == {"stage": "onnx"}
+        assert "environment" in dotnet
+        return {"status": "passed"}
+
+    monkeypatch.setattr(onboarding_qwen3_embedding, "evaluate", compare_qwen3)
     commands = []
 
     def command(argv, *, cwd, log_path, timeout, env=None):
@@ -386,6 +478,14 @@ def test_consumer_runs_after_clone_and_isolated_package_caches_are_removed(tmp_p
         assert (cwd / "Program.cs").read_text() == "committed consumer program"
         assert (cwd / "ToolMain.cs").read_text() == "committed tool entry point"
         assert not list(ET.parse(cwd / "Consumer.csproj").iter("ProjectReference"))
+        references = {item.attrib["Include"] for item in ET.parse(cwd / "Consumer.csproj").iter("PackageReference")}
+        assert (distribution.QWEN3_MODEL if qwen3 else "Starlings.Models.Bert") in references
+        assert ("--release" if qwen3 else "--snapshot") in argv
+        if qwen3:
+            assert "--snapshot" not in argv
+            model = Path(argv[argv.index("--release") + 1])
+            assert {path.name for path in model.iterdir()} == {"model.onnx", "model.onnx.data", "tokenizer.json"}
+            assert (model / "model.onnx.data").read_bytes() == b"external graph data"
         evidence = Path(argv[argv.index("--out") + 1])
         (evidence / "dotnet.json").write_text(
             '{"environment":{"onnxruntime":"1.30.0","provider":"CPUExecutionProvider"}}'
@@ -400,9 +500,11 @@ def test_consumer_runs_after_clone_and_isolated_package_caches_are_removed(tmp_p
         return {}
 
     stages = [
-        Stage(name, (), {}, {}, callback) for name in ("assets", "reference", "onnx", "dotnet", "evaluate", "review")
+        Stage(name, (), {}, {}, callback)
+        for name in ("assets", "reference", "build", "onnx", "dotnet", "evaluate", "review")
     ]
     recipe = {
+        "plugin": distribution.QWEN3_PLUGIN if qwen3 else "bert-onnx-cpu-v1",
         "manifest": "candidate.json",
         "reference_corpus": "corpus.jsonl",
         "reference_environment": "requirements.txt",
@@ -415,7 +517,8 @@ def test_consumer_runs_after_clone_and_isolated_package_caches_are_removed(tmp_p
     (reference / "reference.json").write_text("{}")
     out = tmp_path / "evidence"
     out.mkdir()
-    result = assembled[-2].execute(out, {"reference": reference, "onnx": tmp_path / "onnx"})
+    assert ("build" in assembled[-2].dependencies) == qwen3
+    result = assembled[-2].execute(out, {"reference": reference, "onnx": onnx, "build": build})
     assert result["status"] == "passed"
     assert result["checkout_and_package_caches_removed_before_execution"] is True
     assert len([argv for argv in commands if len(argv) > 1 and argv[1] == "pack"]) == len(distribution.PACKAGES)
