@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class BuildFailureTests(unittest.TestCase):
+class PrerequisiteTests(unittest.TestCase):
     def test_failed_build_never_reaches_acquisition_tests_or_soaks(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
