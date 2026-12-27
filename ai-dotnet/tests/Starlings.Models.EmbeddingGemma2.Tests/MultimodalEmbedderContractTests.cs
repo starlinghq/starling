@@ -204,15 +204,17 @@ public sealed class MultimodalEmbedderContractTests
         using var multimodal = OnnxModelSession.Create(TestModels.FakeEmbeddingGemma2Multimodal, session);
         using var text = new EmbeddingGemma2Encoder(OnnxModelSession.Create(TestModels.FakeEmbeddingGemma2, session), ownsSession: true);
         using var releaseFactory = new ManualResetEventSlim();
-        var factoryStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var factoryStarted = new ManualResetEventSlim();
         var lazy = new Lazy<EmbeddingGemma2Encoder>(() =>
         {
-            factoryStarted.SetResult();
+            factoryStarted.Set();
             releaseFactory.Wait(Ct);
             return text;
         });
         using var embedder = new EmbeddingGemma2MultimodalEmbedder(new MarkerTokenizer(), vision, multimodal, lazy, null, ownsSessions: true);
-        var request = Task.Run(() =>
+        // Both workers block deliberately. Dedicated threads keep this overlap independent of thread-pool work in
+        // the other test collections, including on a two-core hosted runner.
+        var request = Task.Factory.StartNew(() =>
         {
             try
             {
@@ -222,12 +224,12 @@ public sealed class MultimodalEmbedderContractTests
             {
                 // Disposal may win before inference starts; the owned encoder must still be released.
             }
-        }, Ct);
+        }, Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         Task disposal = Task.CompletedTask;
         try
         {
-            await factoryStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-            disposal = Task.Run(embedder.Dispose, Ct);
+            Assert.True(factoryStarted.Wait(TimeSpan.FromSeconds(10), Ct), "The dedicated request did not reach the lazy factory.");
+            disposal = Task.Factory.StartNew(embedder.Dispose, Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             Assert.True(SpinWait.SpinUntil(() => vision.IsDisposed, TimeSpan.FromSeconds(10)));
         }
         finally
