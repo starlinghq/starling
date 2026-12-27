@@ -6,6 +6,18 @@ Repository scripts: checks, release drills, qualification helpers and code gener
 
 ## Checks
 
+### `windows-model-report.ps1`
+
+Runs issue #78's Windows x64 report on the published 0.5.0 packages, with real model weights. Requires PowerShell 7 and the pinned .NET SDK on Windows x64.
+
+```powershell
+./tools/windows-model-report.ps1 -Version 0.5.0 -OutDirectory artifacts/windows-model-report
+```
+
+Copies the README quickstart code and E5Search, Gliner2Ner and QwenChat sample sources into fresh projects outside the checkout. Restores only from nuget.org into a new package cache, verifies the Starlings package versions and absence of project references, downloads the pinned assets anonymously into a fresh model cache, and runs inference with proxy variables pointing at a closed port. This is an offline smoke check, not network-namespace isolation. It records full output, package locks, CPU/Windows details, `dotnet --info` and whether the three quickstart scores match the README to three decimals in `report.json`. Any failed command or score mismatch makes the report fail. Temporary model and package caches are removed at the end; reports contain no weights. It changes no compatibility or gate status.
+
+CI: an explicit `workflow_dispatch` of `ci` with `windows_model_report=true` runs job `published model report (windows x64)` and uploads `windows-published-model-report`. Ordinary PR and push runs skip this model download.
+
 ### `check-boundary.py`
 
 Fails if any tracked file, file name or commit names a term that must never appear in this repository (a boundary with an unrelated older project). The terms are stored only as SHA-256 hashes, so the script does not name them either. It scans text lowercased and split into words, decompresses `.gz` files, and decodes embedded base64 (16 or more characters) and hex (32 or more) runs, so a term inside a fixture or test model is found too.
