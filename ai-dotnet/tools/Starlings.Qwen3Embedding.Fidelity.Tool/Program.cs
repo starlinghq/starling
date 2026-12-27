@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Starlings.Models.Qwen3Embedding;
+using Starlings.Runtime.Onnx;
+using Starlings.Tokenizers;
 
 return ToolMain.Run(ToolBody);
 
@@ -60,9 +63,11 @@ int ToolBody()
         ["max_batch_tokens"] = settings.MaxBatchTokens!,
     };
     var rows = new List<Dictionary<string, object>>();
+    OnnxSessionDiagnostics diagnostics;
     if (profile.Task == Qwen3EmbeddingTask.Embedding)
     {
         using var embedder = Qwen3TextEmbedder.Create(release, settings, profile);
+        diagnostics = embedder.Diagnostics;
         foreach (var group in cases.GroupBy(c => c.GetProperty("prompt").GetString()!))
         {
             var items = group.ToArray();
@@ -96,6 +101,7 @@ int ToolBody()
     else
     {
         using var reranker = Qwen3Reranker.Create(release, settings, profile);
+        diagnostics = reranker.Diagnostics;
         var inputs = cases.Select(c => reranker.Tokenize(
             c.GetProperty("query").GetString()!, c.GetProperty("document").GetString()!, c.GetProperty("instruction").GetString()!)).ToArray();
         float[] fromText = reranker.ScoreTokens(inputs);
@@ -126,12 +132,20 @@ int ToolBody()
         }
 
         result["public_scores"] = publicScores;
-        var tokenization = Qwen3Tokenization.Open(profile, Path.Combine(release, Qwen3EmbeddingProfile.TokenizerFile));
-        result["prefix_ids"] = tokenization.RerankPrefixIds.ToArray();
-        result["suffix_ids"] = tokenization.RerankSuffixIds.ToArray();
+        var tokenizer = Tokenizer.FromFile(Path.Combine(release, Qwen3EmbeddingProfile.TokenizerFile));
+        result["prefix_ids"] = tokenizer.Encode(Qwen3EmbeddingProfile.RerankPrefix, addSpecialTokens: false).Ids.ToArray();
+        result["suffix_ids"] = tokenizer.Encode(Qwen3EmbeddingProfile.RerankSuffix, addSpecialTokens: false).Ids.ToArray();
     }
 
     result["cases"] = rows;
+    result["environment"] = new
+    {
+        dotnet = RuntimeInformation.FrameworkDescription,
+        onnxruntime = diagnostics.OrtVersion,
+        provider = diagnostics.RequestedProvider.ToString(),
+        model_sha256 = diagnostics.ModelSha256,
+        threads,
+    };
     string output = Path.GetFullPath(options["--out"]);
     Directory.CreateDirectory(output);
     File.WriteAllText(Path.Combine(output, "dotnet.json"), JsonSerializer.Serialize(result, Indented) + "\n");
