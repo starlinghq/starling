@@ -25,12 +25,14 @@ from model_pipeline.tokenizer_package import TOKENIZER, tokenizer_content_hash, 
 # Only this repository's packages are packed; the tokenizer is the published Starlings.Tokenizers (tokenizer_package).
 PACKAGES = {
     "Starlings.Acquisition": "ai-dotnet/src/Starlings.Acquisition",
+    "Starlings.Models.Abstractions": "ai-dotnet/src/Starlings.Models.Abstractions",
     "Starlings.Runtime.Onnx": "ai-dotnet/src/Starlings.Runtime.Onnx",
     "Starlings.Generation.Abstractions": "ai-dotnet/src/Starlings.Generation.Abstractions",
     "Starlings.Generation.OnnxGenAI": "ai-dotnet/src/Starlings.Generation.OnnxGenAI",
     "Starlings.Models.Bert": "ai-dotnet/src/Starlings.Models.Bert",
     "Starlings.Models.QwenChat": "ai-dotnet/src/Starlings.Models.QwenChat",
     "Starlings.Models.QwenChat.OnnxGenAI": "ai-dotnet/src/Starlings.Models.QwenChat.OnnxGenAI",
+    "Starlings.Models.Qwen3Embedding": "ai-dotnet/src/Starlings.Models.Qwen3Embedding",
 }
 # The typed model package the candidate consumer references, per backend.
 TYPED_MODEL = {"onnx": "Starlings.Models.Bert", "ortgenai": "Starlings.Models.QwenChat.OnnxGenAI"}
@@ -38,6 +40,9 @@ TOOLS = {
     "onnx": "ai-dotnet/tools/Starlings.Bert.Fidelity.Tool/Program.cs",
     "ortgenai": "ai-dotnet/tools/Starlings.Generation.Fidelity/Program.cs",
 }
+QWEN3_PLUGIN = "qwen3-embedding-onnx-cpu-v1"
+QWEN3_MODEL = "Starlings.Models.Qwen3Embedding"
+QWEN3_TOOL = "ai-dotnet/tools/Starlings.Qwen3Embedding.Fidelity.Tool/Program.cs"
 # Every fidelity tool links the shared entry point (ai-dotnet/tools/Shared/ToolMain.cs, #37); the consumer compiles
 # it next to Program.cs.
 TOOL_MAIN = "ai-dotnet/tools/Shared/ToolMain.cs"
@@ -65,6 +70,7 @@ def _dependencies(versions: dict[str, str]) -> dict[str, dict[str, str]]:
     exact = {name: f"[{version}]" for name, version in versions.items()}
     return {
         "Starlings.Acquisition": {},
+        "Starlings.Models.Abstractions": {"Starlings.Acquisition": exact["Starlings.Acquisition"]},
         "Starlings.Runtime.Onnx": {"Microsoft.ML.OnnxRuntime.Managed": "[1.30.0]"},
         "Starlings.Generation.Abstractions": {
             "Microsoft.Extensions.AI.Abstractions": "10.10.1",
@@ -80,11 +86,13 @@ def _dependencies(versions: dict[str, str]) -> dict[str, dict[str, str]]:
             for name in (
                 "Starlings.Runtime.Onnx",
                 "Starlings.Acquisition",
+                "Starlings.Models.Abstractions",
                 "Starlings.Tokenizers",
             )
         },
         "Starlings.Models.QwenChat": {
-            name: exact[name] for name in ("Starlings.Generation.Abstractions", "Starlings.Tokenizers")
+            name: exact[name]
+            for name in ("Starlings.Generation.Abstractions", "Starlings.Acquisition", "Starlings.Tokenizers")
         },
         "Starlings.Models.QwenChat.OnnxGenAI": {
             name: exact[name]
@@ -92,6 +100,16 @@ def _dependencies(versions: dict[str, str]) -> dict[str, dict[str, str]]:
                 "Starlings.Acquisition",
                 "Starlings.Generation.OnnxGenAI",
                 "Starlings.Models.QwenChat",
+                "Starlings.Models.Abstractions",
+                "Starlings.Tokenizers",
+            )
+        },
+        QWEN3_MODEL: {
+            name: exact[name]
+            for name in (
+                "Starlings.Runtime.Onnx",
+                "Starlings.Models.Abstractions",
+                "Starlings.Acquisition",
                 "Starlings.Tokenizers",
             )
         },
@@ -159,7 +177,9 @@ def _consumer_project(model: str, version: str, native: str, native_version: str
     )
 
 
-def _consumer_graph(path: Path, feed: Path, versions: dict[str, str], backend: str, tokenizer_hash: str) -> dict:
+def _consumer_graph(
+    path: Path, feed: Path, versions: dict[str, str], backend: str, tokenizer_hash: str, typed_model: str | None = None
+) -> dict:
     document = json.loads(path.read_text(encoding="utf-8"))
     libraries = document["libraries"]
     if not libraries or any(value.get("type") != "package" for value in libraries.values()):
@@ -186,7 +206,7 @@ def _consumer_graph(path: Path, feed: Path, versions: dict[str, str], backend: s
     native, version = NATIVE[backend]
     if restored.get(native) != version:
         raise PipelineError("consumer native CPU package identity differs")
-    model = TYPED_MODEL[backend]
+    model = typed_model or TYPED_MODEL[backend]
     if model not in restored or TOKENIZER not in restored:
         raise PipelineError("consumer is missing its typed model or owned tokenizer package")
     return {
@@ -198,7 +218,6 @@ def _consumer_graph(path: Path, feed: Path, versions: dict[str, str], backend: s
 
 
 def _seed(candidate: dict, source: Path, destination: Path, *, bundle: bool) -> list[dict]:
-    destination.mkdir(parents=True)
     if bundle:
         lock = json.loads((source / "bundle-lock.json").read_text(encoding="utf-8"))
         if lock["profile"] != candidate["id"] or lock["origin"] != candidate["origin"]:
@@ -209,6 +228,14 @@ def _seed(candidate: dict, source: Path, destination: Path, *, bundle: bool) -> 
         records = [item for item in candidate["origin"]["files"] if item["path"] in required]
         if {item["path"] for item in records} != required:
             raise PipelineError("candidate does not lock both consumer graph and tokenizer")
+    _seed_files(records, source, destination)
+    if bundle:
+        shutil.copyfile(source / "bundle-lock.json", destination / "bundle-lock.json")
+    return records
+
+
+def _seed_files(records: list[dict], source: Path, destination: Path) -> None:
+    destination.mkdir(parents=True)
     seen = set()
     for record in records:
         relative = PurePosixPath(record["path"])
@@ -225,8 +252,23 @@ def _seed(candidate: dict, source: Path, destination: Path, *, bundle: bool) -> 
         shutil.copyfile(path, target)
         if target.stat().st_size != record["size"] or fixtures.sha256_file(target) != record["sha256"]:
             raise PipelineError("consumer model changed during verified copy")
-    if bundle:
-        shutil.copyfile(source / "bundle-lock.json", destination / "bundle-lock.json")
+
+
+def _seed_qwen3(candidate: dict, source: Path, destination: Path) -> list[dict]:
+    upstream = {
+        "tokenizer.json",
+        "config.json",
+        "tokenizer_config.json",
+        "config_sentence_transformers.json" if candidate["task"] == "embeddings" else "chat_template.jinja",
+    }
+    configs = [item for item in candidate["origin"]["files"] if item["path"] in upstream]
+    if {item["path"] for item in configs} != upstream:
+        raise PipelineError("Qwen3 candidate does not lock every consumer configuration file")
+    records = [
+        *candidate["behavior"]["hosting"]["files"],
+        *configs,
+    ]
+    _seed_files(records, source, destination)
     return records
 
 
@@ -261,7 +303,17 @@ def append_distribution(
     candidate_path, corpus = root / recipe["manifest"], root / recipe["reference_corpus"]
     candidate = load_candidate(candidate_path)
     backend = candidate["runtime"]["backend"]
+    plugin = recipe["plugin"]
+    if plugin not in {"bert-onnx-cpu-v1", "qwen-genai-cpu-v1", QWEN3_PLUGIN}:
+        raise PipelineError(f"distribution is not implemented for onboarding plugin {plugin}")
+    if backend != ("ortgenai" if plugin == "qwen-genai-cpu-v1" else "onnx"):
+        raise PipelineError("distribution plugin and runtime backend differ")
+    qwen3 = plugin == QWEN3_PLUGIN
+    typed_model = QWEN3_MODEL if qwen3 else TYPED_MODEL[backend]
+    tool = QWEN3_TOOL if qwen3 else TOOLS[backend]
     required_backend_stages = {"bundle", "backend"} if backend == "ortgenai" else {"onnx"}
+    if qwen3:
+        required_backend_stages.add("build")
     if backend not in TOOLS or not required_backend_stages.issubset(names):
         raise PipelineError("distribution requires the candidate backend evidence")
     dependencies = (
@@ -270,6 +322,7 @@ def append_distribution(
         "reference",
         "dotnet",
         *(("bundle", "backend") if backend == "ortgenai" else ("onnx",)),
+        *(("build",) if qwen3 else ()),
     )
     files = (
         "global.json",
@@ -277,11 +330,12 @@ def append_distribution(
         "ai-dotnet/Directory.Build.props",
         "ai-dotnet/Directory.Build.targets",
         "ai-dotnet/Directory.Packages.props",
-        TOOLS[backend],
+        tool,
         TOOL_MAIN,
         "model-pipeline/src/model_pipeline/onboarding_distribution.py",
         "model-pipeline/src/model_pipeline/evaluate_generation_candidate.py",
         "model-pipeline/src/model_pipeline/onboarding_bert.py",
+        "model-pipeline/src/model_pipeline/onboarding_qwen3_embedding.py",
     )
     inputs = code_inputs(root, files=files, directories=tuple(PACKAGES.values()))
     inputs.update(
@@ -350,11 +404,10 @@ def append_distribution(
             packages = _inspect_packages(feed, versions, commit)
             shutil.copytree(feed, out / "packages")
             native, native_version = NATIVE[backend]
-            typed_model = TYPED_MODEL[backend]
             (consumer / "Consumer.csproj").write_text(
                 _consumer_project(typed_model, versions[typed_model], native, native_version)
             )
-            shutil.copyfile(clone / TOOLS[backend], consumer / "Program.cs")
+            shutil.copyfile(clone / tool, consumer / "Program.cs")
             shutil.copyfile(clone / TOOL_MAIN, consumer / "ToolMain.cs")
             shutil.copyfile(clone / "global.json", consumer / "global.json")
             config = ET.Element("configuration")
@@ -383,7 +436,9 @@ def append_distribution(
                 env=env,
                 timeout=timeout,
             )
-            graph = _consumer_graph(consumer / "obj/project.assets.json", feed, versions, backend, tokenizer_hash)
+            graph = _consumer_graph(
+                consumer / "obj/project.assets.json", feed, versions, backend, tokenizer_hash, typed_model
+            )
             run_command(
                 [dotnet, "restore", "Consumer.csproj", "--locked-mode", "--disable-parallel", "-m:1"],
                 cwd=consumer,
@@ -411,9 +466,15 @@ def append_distribution(
                 timeout=timeout,
             )
             native_files = _native_files(published, backend)
-            seeded = _seed(
-                candidate, deps["bundle"] if backend == "ortgenai" else snapshot, model, bundle=backend == "ortgenai"
-            )
+            if qwen3:
+                seeded = _seed_qwen3(candidate, deps["build"] / "release", model)
+            else:
+                seeded = _seed(
+                    candidate,
+                    deps["bundle"] if backend == "ortgenai" else snapshot,
+                    model,
+                    bundle=backend == "ortgenai",
+                )
             shutil.copyfile(clone / recipe["manifest"], consumer / "candidate.json")
             shutil.copyfile(clone / recipe["reference_corpus"], consumer / "corpus.jsonl")
             evidence = out / "consumer-evidence"
@@ -432,7 +493,7 @@ def append_distribution(
                 argv = [
                     "--profile",
                     str(consumer / "candidate.json"),
-                    "--snapshot",
+                    "--release" if qwen3 else "--snapshot",
                     str(model),
                     "--reference",
                     str(consumer / "reference.json"),
@@ -462,6 +523,20 @@ def append_distribution(
 
                 parity = evaluate(candidate, corpus, deps["reference"], deps["backend"], evidence)
                 identities = json.loads((evidence / "environment.json").read_text())
+            elif qwen3:
+                from model_pipeline.onboarding_qwen3_embedding import evaluate
+
+                def load(stage: str, name: str) -> dict:
+                    return json.loads((deps[stage] / name).read_text(encoding="utf-8"))
+
+                parity = evaluate(
+                    candidate,
+                    load("reference", "reference.json"),
+                    load("build", "build.json"),
+                    load("onnx", "verify.json"),
+                    json.loads((evidence / "dotnet.json").read_text(encoding="utf-8")),
+                )
+                identities = json.loads((evidence / "dotnet.json").read_text())["environment"]
             else:
                 from model_pipeline.onboarding_bert import evaluate_development
 
