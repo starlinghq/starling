@@ -196,6 +196,67 @@ public sealed class MultimodalEmbedderContractTests
         Assert.Throws<ObjectDisposedException>(() => embedder.Embed(FakeMultimodal.Image(48, 48, 1), Ct));
     }
 
+    [Fact]
+    public async Task DisposalDuringTheFirstTextEncoderLoadReleasesTheEncoder()
+    {
+        var session = new OnnxSessionOptions { IntraOpNumThreads = 1, ComputeModelSha256 = false };
+        using var vision = OnnxModelSession.Create(TestModels.FakeEmbeddingGemma2Vision, session);
+        using var multimodal = OnnxModelSession.Create(TestModels.FakeEmbeddingGemma2Multimodal, session);
+        using var text = new EmbeddingGemma2Encoder(OnnxModelSession.Create(TestModels.FakeEmbeddingGemma2, session), ownsSession: true);
+        using var releaseFactory = new ManualResetEventSlim();
+        var factoryStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lazy = new Lazy<EmbeddingGemma2Encoder>(() =>
+        {
+            factoryStarted.SetResult();
+            releaseFactory.Wait(Ct);
+            return text;
+        });
+        using var embedder = new EmbeddingGemma2MultimodalEmbedder(new MarkerTokenizer(), vision, multimodal, lazy, null, ownsSessions: true);
+        var request = Task.Run(() =>
+        {
+            try
+            {
+                embedder.Embed(EmbeddingGemma2MultimodalInput.FromText("hello"), Ct);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Disposal may win before inference starts; the owned encoder must still be released.
+            }
+        }, Ct);
+        Task disposal = Task.CompletedTask;
+        try
+        {
+            await factoryStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            disposal = Task.Run(embedder.Dispose, Ct);
+            Assert.True(SpinWait.SpinUntil(() => vision.IsDisposed, TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            releaseFactory.Set();
+            await Task.WhenAll(request, disposal).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        }
+
+        Assert.True(text.Session.IsDisposed);
+        embedder.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => embedder.Embed(EmbeddingGemma2MultimodalInput.FromText("again"), Ct));
+    }
+
+    [Fact]
+    public void DisposalDoesNotInitializeAnUnusedTextEncoder()
+    {
+        var session = new OnnxSessionOptions { IntraOpNumThreads = 1, ComputeModelSha256 = false };
+        using var vision = OnnxModelSession.Create(TestModels.FakeEmbeddingGemma2Vision, session);
+        using var multimodal = OnnxModelSession.Create(TestModels.FakeEmbeddingGemma2Multimodal, session);
+        var lazy = new Lazy<EmbeddingGemma2Encoder>(() => throw new InvalidOperationException("Must stay lazy."));
+        using var embedder = new EmbeddingGemma2MultimodalEmbedder(new MarkerTokenizer(), vision, multimodal, lazy, null, ownsSessions: true);
+
+        embedder.Dispose();
+
+        Assert.False(lazy.IsValueCreated);
+        Assert.True(vision.IsDisposed);
+        Assert.True(multimodal.IsDisposed);
+    }
+
     private sealed class Collector : IEmbeddingGemma2Diagnostics
     {
         public List<float[]> Soft { get; } = [];

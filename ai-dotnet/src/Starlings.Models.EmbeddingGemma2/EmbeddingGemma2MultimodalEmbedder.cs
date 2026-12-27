@@ -107,6 +107,7 @@ public sealed class EmbeddingGemma2MultimodalEmbedder : IDisposable
     private readonly OnnxModelSession _vision;
     private readonly OnnxModelSession _multimodal;
     private readonly Lazy<EmbeddingGemma2Encoder>? _textEncoder;
+    private readonly Lock _textEncoderGate = new();
     private readonly bool _ownsSessions;
     private readonly EmbeddingGemma2BufferPool _buffers;
     private readonly EmbeddingGemma2MultimodalOptions _options;
@@ -139,7 +140,7 @@ public sealed class EmbeddingGemma2MultimodalEmbedder : IDisposable
     {
     }
 
-    private EmbeddingGemma2MultimodalEmbedder(
+    internal EmbeddingGemma2MultimodalEmbedder(
         IEmbeddingGemma2Tokenizer tokenizer,
         OnnxModelSession vision,
         OnnxModelSession multimodalText,
@@ -357,9 +358,14 @@ public sealed class EmbeddingGemma2MultimodalEmbedder : IDisposable
         {
             _multimodal.Dispose();
             _vision.Dispose();
-            if (_textEncoder is { IsValueCreated: true })
+            // A first text request may still be loading the encoder. Wait for publication before checking it,
+            // without forcing a load when no text request ever started.
+            lock (_textEncoderGate)
             {
-                _textEncoder.Value.Dispose();
+                if (_textEncoder is { IsValueCreated: true })
+                {
+                    _textEncoder.Value.Dispose();
+                }
             }
         }
     }
@@ -406,7 +412,12 @@ public sealed class EmbeddingGemma2MultimodalEmbedder : IDisposable
                 throw new InvalidOperationException("Text-only inputs need the released text graph; this embedder was created without a text encoder.");
             }
 
-            var encoder = _textEncoder.Value;
+            EmbeddingGemma2Encoder encoder;
+            lock (_textEncoderGate)
+            {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+                encoder = _textEncoder.Value;
+            }
             var textInputs = textRows.Select(i => prepared[i].Tokens).ToArray();
             var textOut = new float[textInputs.Length * Dimension];
             encoder.EmbedBatch(textInputs, textOut, cancellationToken);
