@@ -1,0 +1,6 @@
+model: qwen3.5-0.8b/ortgenai-fp32x (Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17) on Cpu, ONNX Runtime GenAI 0.17.1
+tokenizer: Starlings.Tokenizers profile qwen35-bpe-chat, tokenizer.json a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f
+packages: Starlings.Models.Qwen35.OnnxGenAI 0.5.0, Starlings.Generation.OnnxGenAI 0.5.0, Starlings.Tokenizers 0.3.4, Starlings.Models.Qwen35.Extensions.AI 0.5.0; GenAI managed 0.17.1, native Microsoft.ML.OnnxRuntimeGenAI/0.17.1
+user: What is the capital of France? Answer in one sentence.
+assistant: The capital of France is Paris.
+[Stop; 24 prompt + 7 completion tokens; prefill 272 ms, 8.5 tokens/s]
