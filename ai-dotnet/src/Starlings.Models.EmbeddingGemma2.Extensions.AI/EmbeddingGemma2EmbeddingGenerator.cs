@@ -212,8 +212,8 @@ public sealed class EmbeddingGemma2EmbeddingGenerator : IEmbeddingGenerator<stri
     /// position in the stream; text whose length alone proves it too long is not tokenized), and any other invalid input
     /// (a media token, for example) with <see cref="ArgumentException"/> naming its position. Values are grouped as the
     /// encoder groups an explicit batch in input order (<see cref="EmbeddingGemma2EncoderOptions.MaxBatchSize"/> rows,
-    /// <see cref="EmbeddingGemma2EncoderOptions.MaxBatchTokens"/> padded cells); each group runs as one encoder call when
-    /// the next value does not fit or the source ends, and its embeddings are then yielded. With
+    /// <see cref="EmbeddingGemma2EncoderOptions.MaxBatchTokens"/> padded cells); each group runs as one encoder call as
+    /// soon as no additional row can fit, when the next value does not fit, or when the source ends. Its embeddings are then yielded. With
     /// <see cref="EmbeddingGemma2EncoderOptions.SortByLength"/> off the embeddings equal one <see cref="GenerateAsync"/>
     /// call over the same values bit for bit.
     /// </para>

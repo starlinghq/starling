@@ -14,9 +14,9 @@ public sealed class StreamingAndSchedulerTests
 
     private static readonly string[] Texts = ["a", "longer text", "", "zz", "mid", "the last one", "x"];
 
-    private static E5Encoder Encoder(int? maxBatchTokens = null) => new(
+    private static E5Encoder Encoder(int? maxBatchTokens = null, int maxBatchSize = 2) => new(
         OnnxModelSession.Create(TestModels.FakeE5, new OnnxSessionOptions { IntraOpNumThreads = 1, ComputeModelSha256 = false }),
-        new E5EncoderOptions { MaxBatchSize = 2, MaxBatchTokens = maxBatchTokens },
+        new E5EncoderOptions { MaxBatchSize = maxBatchSize, MaxBatchTokens = maxBatchTokens },
         ownsSession: true);
 
     private static async IAsyncEnumerable<string> Source(IEnumerable<string> texts, Action<int>? onYield = null)
@@ -64,6 +64,34 @@ public sealed class StreamingAndSchedulerTests
     }
 
     [Fact]
+    public async Task AFullTokenBudgetRunsWithoutPullingAnotherValue()
+    {
+        using var encoder = Encoder(maxBatchTokens: 1, maxBatchSize: 8);
+        using var generator = new E5EmbeddingGenerator(new E5TextEmbedder(new CodePointTokenizer(), encoder));
+        await using var iterator = generator.EmbedStreamAsync(Source(["abc", "later"], i => Assert.Equal(0, i)), cancellationToken: Ct).GetAsyncEnumerator(Ct);
+
+        Assert.True(await iterator.MoveNextAsync());
+        Assert.Equal(4, iterator.Current.Dimensions);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AFullRowBudgetRunsWithoutPullingAnotherValue(int maxRows)
+    {
+        using var encoder = Encoder(maxBatchSize: maxRows);
+        using var generator = new E5EmbeddingGenerator(new E5TextEmbedder(new CodePointTokenizer(), encoder));
+        var source = Source(Enumerable.Repeat("abc", maxRows + 1), i => Assert.True(i < maxRows));
+        await using var iterator = generator.EmbedStreamAsync(source, cancellationToken: Ct).GetAsyncEnumerator(Ct);
+
+        for (int i = 0; i < maxRows; i++)
+        {
+            Assert.True(await iterator.MoveNextAsync());
+            Assert.Equal(4, iterator.Current.Dimensions);
+        }
+    }
+
+    [Fact]
     public async Task TheStreamYieldsBeforeTheSourceEnds()
     {
         using var encoder = Encoder();
@@ -79,8 +107,8 @@ public sealed class StreamingAndSchedulerTests
             }
         }
 
-        // Two rows per group: the third embedding is yielded once the second group runs, after at most five values.
-        Assert.InRange(pulled, 3, 5);
+        // Two rows per group: the third embedding is yielded when the fourth input fills the second group.
+        Assert.Equal(4, pulled);
     }
 
     [Fact]

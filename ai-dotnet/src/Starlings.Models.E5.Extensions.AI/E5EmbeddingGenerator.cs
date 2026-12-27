@@ -172,8 +172,8 @@ public sealed class E5EmbeddingGenerator : IEmbeddingGenerator<string, Embedding
     /// Request options are resolved once, before the first value, with the rules of <see cref="GenerateAsync"/>. Each
     /// value is tokenized (with the input type's prefix) as it arrives, on the thread that enumerates. Values are grouped
     /// as the encoder groups an explicit batch in input order (<see cref="E5EncoderOptions.MaxBatchSize"/> rows and, when
-    /// set, <see cref="E5EncoderOptions.MaxBatchTokens"/> padded cells); each group runs as one encoder call when the next
-    /// value does not fit or the source ends, and its embeddings are then yielded. With
+    /// set, <see cref="E5EncoderOptions.MaxBatchTokens"/> padded cells); each group runs as one encoder call as soon as
+    /// no additional row can fit, when the next value does not fit, or when the source ends. Its embeddings are then yielded. With
     /// <see cref="E5EncoderOptions.SortByLength"/> off the embeddings equal one <see cref="GenerateAsync"/> call over the
     /// same values bit for bit; with it on, a group is sorted only within itself (within the padded-batch tolerance).
     /// </para>
