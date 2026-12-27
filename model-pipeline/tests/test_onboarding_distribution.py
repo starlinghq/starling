@@ -213,13 +213,33 @@ def test_seed_rejects_source_corruption(tmp_path):
 
 def test_qwen3_seed_verifies_external_graph_data(tmp_path):
     source, candidate = seed_fixture(tmp_path)
-    contents = b"external graph data"
+    populate_qwen3_release(source, candidate, "embeddings")
     (source / "model.onnx.data").write_bytes(b"corrupt data")
-    candidate["behavior"]["hosting"] = {
-        "files": [{"path": "model.onnx.data", "size": len(contents), "sha256": hashlib.sha256(contents).hexdigest()}]
-    }
     with pytest.raises(PipelineError, match="seed mismatch: model.onnx.data"):
         distribution._seed_qwen3(candidate, source, tmp_path / "model")
+
+
+def populate_qwen3_release(release, candidate, task):
+    candidate["task"] = task
+    hosted = []
+    origin = {item["path"]: item for item in candidate["origin"]["files"]}
+    for name in (
+        "model.onnx",
+        "model.onnx.data",
+        "tokenizer.json",
+        "config.json",
+        "tokenizer_config.json",
+        "config_sentence_transformers.json" if task == "embeddings" else "chat_template.jinja",
+    ):
+        contents = ("synthetic " + name).encode()
+        (release / name).write_bytes(contents)
+        record = {"path": name, "size": len(contents), "sha256": hashlib.sha256(contents).hexdigest()}
+        if name.startswith("model.onnx"):
+            hosted.append(record)
+        else:
+            origin[name] = record
+    candidate["origin"]["files"] = list(origin.values())
+    candidate["behavior"]["hosting"] = {"files": hosted}
 
 
 def test_bundle_seed_rejects_wrong_original_identity(tmp_path):
@@ -403,13 +423,10 @@ def test_consumer_runs_after_clone_and_isolated_package_caches_are_removed(tmp_p
     release.mkdir(parents=True)
     if qwen3:
         candidate["id"] = route
-        candidate["task"] = "embeddings" if route == "qwen3-embedding" else "reranking"
-        hosted = []
-        for name, contents in (("model.onnx", b"released graph"), ("model.onnx.data", b"external graph data")):
-            (release / name).write_bytes(contents)
-            hosted.append({"path": name, "size": len(contents), "sha256": hashlib.sha256(contents).hexdigest()})
-        candidate["behavior"]["hosting"] = {"files": hosted}
-        shutil.copyfile(snapshot / "tokenizer.json", release / "tokenizer.json")
+        populate_qwen3_release(release, candidate, "embeddings" if route == "qwen3-embedding" else "reranking")
+        for item in candidate["origin"]["files"]:
+            if (release / item["path"]).is_file():
+                shutil.copyfile(release / item["path"], snapshot / item["path"])
     (build / "build.json").write_text('{"stage":"build"}')
     onnx = tmp_path / "onnx"
     onnx.mkdir()
@@ -484,8 +501,15 @@ def test_consumer_runs_after_clone_and_isolated_package_caches_are_removed(tmp_p
         if qwen3:
             assert "--snapshot" not in argv
             model = Path(argv[argv.index("--release") + 1])
-            assert {path.name for path in model.iterdir()} == {"model.onnx", "model.onnx.data", "tokenizer.json"}
-            assert (model / "model.onnx.data").read_bytes() == b"external graph data"
+            assert {path.name for path in model.iterdir()} == {
+                "model.onnx",
+                "model.onnx.data",
+                "tokenizer.json",
+                "config.json",
+                "tokenizer_config.json",
+                "config_sentence_transformers.json" if candidate["task"] == "embeddings" else "chat_template.jinja",
+            }
+            assert (model / "model.onnx.data").read_bytes() == b"synthetic model.onnx.data"
         evidence = Path(argv[argv.index("--out") + 1])
         (evidence / "dotnet.json").write_text(
             '{"environment":{"onnxruntime":"1.30.0","provider":"CPUExecutionProvider"}}'

@@ -255,9 +255,18 @@ def _seed_files(records: list[dict], source: Path, destination: Path) -> None:
 
 
 def _seed_qwen3(candidate: dict, source: Path, destination: Path) -> list[dict]:
+    upstream = {
+        "tokenizer.json",
+        "config.json",
+        "tokenizer_config.json",
+        "config_sentence_transformers.json" if candidate["task"] == "embeddings" else "chat_template.jinja",
+    }
+    configs = [item for item in candidate["origin"]["files"] if item["path"] in upstream]
+    if {item["path"] for item in configs} != upstream:
+        raise PipelineError("Qwen3 candidate does not lock every consumer configuration file")
     records = [
         *candidate["behavior"]["hosting"]["files"],
-        next(item for item in candidate["origin"]["files"] if item["path"] == "tokenizer.json"),
+        *configs,
     ]
     _seed_files(records, source, destination)
     return records
