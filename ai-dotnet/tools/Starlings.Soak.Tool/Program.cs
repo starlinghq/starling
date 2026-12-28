@@ -32,7 +32,7 @@
 //   --warmup <fraction>       Fraction of the run excluded as warmup (default 0.2; at least the first 2 cycles).
 //   --growth-limit-mb <mb>    Floor of the growth limit (default 32; the limit is max(floor, 2% of the plateau)).
 //   --note <text>             Free-text machine note recorded in the manifest.
-//   --seed <n>                Seed of the deadline delays (default 1).
+//   --seed <n>                Seed of per-cycle, per-request deadline delays (default 1; independent of worker assignment).
 //   --checkpoint-interval <t> Rewrite the JSON and report at most this often during the run (default 60s).
 //   --malloc-trim             Diagnostic (glibc only): after each unloaded sample, call malloc_trim(0) and sample again
 //                             (series "trimmed"). Memory that malloc_trim returns was freed but kept by the allocator,
@@ -249,10 +249,14 @@ internal sealed class SoakRunner(SoakWorkload workload, SoakOptions options)
 {
     private const int DeadlineMinMs = 5;
     private const int DeadlineMaxMs = 150;
+    private const int DeadlineTraceLimit = 512;
 
     private readonly ConcurrentBag<double> _cancelLatencies = [];
     private readonly ConcurrentQueue<string> _mismatches = new();
     private readonly ConcurrentQueue<string> _errors = new();
+    private readonly SoakMismatchCapture _mismatchDetails = new();
+    private readonly ConcurrentQueue<(int Cycle, int Request, int DelayMs, string Outcome)> _deadlineTrace = new();
+    private int _deadlineTraceCount;
     private int _deadlineCompleted;
     private int _deadlineEvery;
 
@@ -441,16 +445,16 @@ internal sealed class SoakRunner(SoakWorkload workload, SoakOptions options)
         var latencies = new ConcurrentBag<double>();
         int deadlines = 0;
         int next = -1;
-        var workers = Enumerable.Range(0, options.Concurrency).Select(worker => Task.Factory.StartNew(() =>
+        int[] delays = _deadlineEvery == 0 ? [] : DeadlineSchedule.Create(options.Seed, cycle, requests, DeadlineMinMs, DeadlineMaxMs);
+        var workers = Enumerable.Range(0, options.Concurrency).Select(_ => Task.Factory.StartNew(() =>
         {
-            var random = new Random(HashCode.Combine(options.Seed, cycle, worker));
             int k;
             while ((k = Interlocked.Increment(ref next)) < requests)
             {
                 if (_deadlineEvery > 0 && k % _deadlineEvery == _deadlineEvery - 1)
                 {
                     Interlocked.Increment(ref deadlines);
-                    Deadline(instance, random.Next(DeadlineMinMs, DeadlineMaxMs + 1), cycle);
+                    Deadline(instance, delays[k], cycle, k);
                     continue;
                 }
 
@@ -463,6 +467,7 @@ internal sealed class SoakRunner(SoakWorkload workload, SoakOptions options)
                     if (result.Difference(reference[input]) is { } diff)
                     {
                         _mismatches.Enqueue($"cycle {cycle} request {k} input {input}: {diff}");
+                        _mismatchDetails.Add(cycle, k, input, diff, result, reference[input]);
                     }
                 }
                 catch (Exception ex)
@@ -476,12 +481,13 @@ internal sealed class SoakRunner(SoakWorkload workload, SoakOptions options)
     }
 
     /// <summary>A long request with a deadline (a timed-out request); records the time from the deadline to the throw.</summary>
-    private void Deadline(ISoakInstance instance, int deadlineMs, int cycle)
+    private void Deadline(ISoakInstance instance, int deadlineMs, int cycle, int request)
     {
         using var cts = new CancellationTokenSource();
         long cancelledAt = 0;
         using var registration = cts.Token.Register(() => Volatile.Write(ref cancelledAt, Stopwatch.GetTimestamp()));
         cts.CancelAfter(deadlineMs);
+        string outcome = "completed";
         try
         {
             instance.RunLong(cts.Token);
@@ -489,13 +495,22 @@ internal sealed class SoakRunner(SoakWorkload workload, SoakOptions options)
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
+            outcome = "cancelled";
             long now = Stopwatch.GetTimestamp();
             long at = Volatile.Read(ref cancelledAt);
             _cancelLatencies.Add(at == 0 ? 0 : (now - at) * 1000.0 / Stopwatch.Frequency);
         }
         catch (Exception ex)
         {
+            outcome = "error";
             _errors.Enqueue($"cycle {cycle} deadline request: {ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            if (Interlocked.Increment(ref _deadlineTraceCount) <= DeadlineTraceLimit)
+            {
+                _deadlineTrace.Enqueue((cycle, request, deadlineMs, outcome));
+            }
         }
     }
 
@@ -614,6 +629,7 @@ internal sealed class SoakRunner(SoakWorkload workload, SoakOptions options)
                 ["warmup_fraction"] = options.Warmup,
                 ["growth_limit_floor_mb"] = options.GrowthLimitMb,
                 ["seed"] = options.Seed,
+                ["deadline_schedule"] = DeadlineSchedule.Version,
                 ["malloc_trim"] = options.MallocTrim,
                 ["keep_loaded"] = options.KeepLoaded,
                 ["trim_after_load"] = options.TrimAfterLoad,
@@ -649,9 +665,20 @@ internal sealed class SoakRunner(SoakWorkload workload, SoakOptions options)
                 ["latency_ms_p95"] = Finite(SeriesVerdict.PercentileOf(cancel, 95)),
                 ["latency_ms_max"] = cancel.Length == 0 ? null : cancel.Max(),
                 ["latencies_ms"] = new JsonArray(cancel.Select(x => (JsonNode)Math.Round(x, 3)).ToArray()),
+                ["request_trace"] = new JsonArray(_deadlineTrace.Select(x => (JsonNode)new JsonObject
+                {
+                    ["cycle"] = x.Cycle,
+                    ["request"] = x.Request,
+                    ["delay_ms"] = x.DelayMs,
+                    ["outcome"] = x.Outcome,
+                }).ToArray()),
+                ["request_trace_limit"] = DeadlineTraceLimit,
+                ["request_trace_truncated"] = Volatile.Read(ref _deadlineTraceCount) > DeadlineTraceLimit,
             },
             ["wrong_outputs"] = new JsonArray(_mismatches.Take(50).Select(m => (JsonNode)m).ToArray()),
             ["wrong_output_count"] = _mismatches.Count,
+            ["wrong_output_details"] = _mismatchDetails.Snapshot(),
+            ["wrong_output_details_limit"] = SoakMismatchCapture.Limit,
             ["errors"] = new JsonArray(_errors.Take(50).Select(m => (JsonNode)m).ToArray()),
             ["error_count"] = _errors.Count,
             ["analysis"] = new JsonArray(verdicts.Select(v => (JsonNode)v.ToJson()).ToArray()),
@@ -770,6 +797,12 @@ internal static class Report
             foreach (var e in r["errors"]!.AsArray().Concat(r["wrong_outputs"]!.AsArray()))
             {
                 sb.AppendLine(CultureInfo.InvariantCulture, $"- {e}");
+            }
+
+            if (r["wrong_output_details"] is JsonArray { Count: > 0 })
+            {
+                sb.AppendLine();
+                sb.AppendLine("The raw JSON includes bounded copies of actual/reference outputs in `wrong_output_details` (up to 10 mismatches, 4,096 values and text characters per output; lengths and truncation recorded, nonfinite values encoded as strings). `cancellation.request_trace` records the first 512 deadline requests; `options.deadline_schedule` identifies their repeatable schedule.");
             }
         }
 
