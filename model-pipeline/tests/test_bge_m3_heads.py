@@ -12,6 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 try:
     from reference.bert.bge_m3.assets import PROFILE, RUNTIME, SOURCE, WIDTH, checked, digest, locks
+    from reference.bert.bge_m3.compare import compare, report, unique
     from reference.bert.bge_m3.export import graph
 finally:
     sys.path.pop(0)
@@ -59,3 +60,62 @@ def test_deterministic_projection_with_bias_and_dynamic_dimensions(head, width):
     weight[0, 0] = np.nan
     with pytest.raises(ValueError, match="finite"):
         graph(*args)
+
+
+def row():
+    return dict(
+        id="example",
+        text="word",
+        ids=[0, 5, 2],
+        mask=[1, 1, 1],
+        types=[0, 0, 0],
+        count=3,
+        dimension=WIDTH,
+        vectors=[1.0, *([0.0] * (2 * WIDTH - 1))],
+        sparse={"5": 1.0},
+        maxsim=1.0,
+    )
+
+
+def test_reports_drift_without_granting_a_pass():
+    actual = row()
+    actual["vectors"][-1] = -0.25
+    actual["sparse"]["5"] = 1.5
+    actual["maxsim"] = -2.0
+    metrics = compare([row()], [actual])
+    assert metrics["sparse"]["max_abs"] == 0.5
+    assert metrics["vectors"]["max_abs"] == 0.25
+    assert metrics["maxsim"]["max_abs"] == 3.0
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"id": "other"},
+        {"text": "edited"},
+        {"ids": [0, 4, 2]},
+        {"mask": [1, 0, 1]},
+        {"types": [0, 1, 0]},
+        {"count": 2},
+        {"dimension": 1},
+        {"vectors": []},
+        {"vectors": [float("nan")] * (2 * WIDTH)},
+        {"sparse": {}},
+        {"sparse": {"5": 0}},
+        {"sparse": {"3": 1}},
+        {"maxsim": float("inf")},
+    ],
+)
+def test_rejects_discrete_or_nonfinite_drift(change):
+    with pytest.raises(ValueError):
+        compare([row()], [row() | change])
+
+
+def test_missing_cases_duplicate_keys_and_stale_captures(tmp_path):
+    with pytest.raises(ValueError):
+        compare([row()], [])
+    with pytest.raises(ValueError, match="Duplicate"):
+        json.loads('{"5":1,"5":2}', object_pairs_hook=unique)
+    (tmp_path / "reference.json").write_text('{"path":"reference","identity":{}}')
+    with pytest.raises(ValueError, match="identity"):
+        report(tmp_path)

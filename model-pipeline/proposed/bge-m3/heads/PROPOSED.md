@@ -66,3 +66,43 @@ Each run creates a new directory, checks both graphs with ONNX, writes a propose
 fails on disagreement with the repository copy. Review changes to the exporter and digests together.
 The two graph files stay outside Git and NuGet. Maintainer review is needed for source and graph
 lock adoption, reference cases, separate head tolerances and any future admission or distribution.
+
+## Reproduce the four-path development comparison
+
+Continue from the export shell with .NET SDK 10.0.100. The Python runners read the fixed eight
+original development inputs in `cases.jsonl`. The first text is the MaxSim query. Each text serves
+as a document. The set covers repeated terms, accents, empty input, punctuation, Chinese, Arabic and
+literal special tokens. This small corpus does not establish retrieval quality or long-input parity.
+
+```sh
+out="$work/results"
+mkdir "$out"
+python -m reference.bert.bge_m3.run "$snap" "$out/reference.json"
+python -m reference.bert.bge_m3.run "$snap" "$out/python-onnx.json" --graphs "$work/heads"
+tool=../ai-dotnet/tools/Starlings.Bert.Fidelity.Tool
+dotnet restore "$tool" --locked-mode
+dotnet build "$tool" -c Release --no-restore
+dotnet "$tool/bin/Release/net10.0/Starlings.Bert.Fidelity.Tool.dll" \
+  --bge-m3-heads "$snap" "$work/heads" "$out/reference.json" "$out"
+python -m reference.bert.bge_m3.compare "$out" > "$work/report.json"
+```
+
+1. The independent reference uses the built-in transformers XLMRobertaModel with a strict
+   weights-only state load, eager attention, CPU fp32, PyTorch linear layers, vocabulary scatter-max
+   and per-token normalization. It never runs either ONNX graph or the FlagEmbedding package.
+2. Python ONNX Runtime runs the unchanged encoder and both exported projections, then applies
+   NumPy postprocessing. Both Python paths run one unpadded input at a time using tokenizer.json.
+3. The .NET tool checks embedded candidate and graph-lock identities. It captures supplied-id and
+   owned-tokenizer paths separately, with length sorting and right-padded batches of up to three.
+   The text query runs separately through EmbedQueries. Capture files must be new.
+4. The comparator checks all four captures, case order, text, ids, masks, segments, counts, sparse
+   key sets, shape, finiteness and reference identity. Sparse keys are unordered. Matrix values are
+   compared in row-major order. Numerical drift is measured after parsing as fp32. A successful
+   command means a report could be produced. No threshold, pass decision or gate is implied.
+
+[Development measurements](development.json) record the Linux x64 run, including the hashes of
+the four captures. Across 8 inputs, 46 sparse entries and 70 retained vectors (71,680 components),
+the discrete checks agreed. Against the PyTorch reference the measured maximum absolute differences
+on both .NET paths were 7.45e-7 for weights, 9.22e-7 for vector components and 2.86e-6 for summed
+MaxSim. These rounded observations are descriptive only. The maintainer owns acceptance bounds and
+protected fixtures. G0–G7 remain unrun. Keep #282 open for review and qualification.

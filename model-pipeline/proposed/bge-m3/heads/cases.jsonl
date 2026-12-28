@@ -1,0 +1,8 @@
+{"id":"query","text":"Where do salmon spawn?"}
+{"id":"repeat","text":"Salmon spawn in rivers. Salmon swim upstream in rivers."}
+{"id":"empty","text":""}
+{"id":"punctuation","text":"STOCK: A-B, 1.25%!"}
+{"id":"chinese","text":"鲑鱼在哪里产卵？"}
+{"id":"arabic","text":"أين تضع الأسماك بيضها؟"}
+{"id":"special","text":"<s> <unk> <pad> </s> <mask>"}
+{"id":"accents","text":"café café café"}
