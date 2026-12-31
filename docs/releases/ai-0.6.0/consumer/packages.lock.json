@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Microsoft.ML.OnnxRuntime": {
+        "type": "Direct",
+        "requested": "[1.30.0, 1.30.0]",
+        "resolved": "1.30.0",
+        "contentHash": "RaF3KjPXB/IbNvvrcQtrxS/NZjB9dEHnZQTsdJCLP5Fnn1Jj3LomeqR1mMAoRFKinJ0pIe85PLhLlfGBYqzgWA==",
+        "dependencies": {
+          "Microsoft.ML.OnnxRuntime.Managed": "1.30.0"
+        }
+      },
+      "Starlings.Models.E5": {
+        "type": "Direct",
+        "requested": "[0.6.0, 0.6.0]",
+        "resolved": "0.6.0",
+        "contentHash": "Rn+j1ZJyVDV/aBgqf4QjnPWJ9rR0SNbR/rg2OR09Y/jd0YtyrnVvcjpMLq7p/ckQyI16M5vy7b2TNDpnXcJ73Q==",
+        "dependencies": {
+          "Starlings.Acquisition": "[0.6.0]",
+          "Starlings.Models.Abstractions": "[0.6.0]",
+          "Starlings.Runtime.Onnx": "[0.6.0]",
+          "Starlings.Tokenizers": "[0.3.6]"
+        }
+      },
+      "Starlings.Models.EmbeddingGemma2.Imaging.SkiaSharp": {
+        "type": "Direct",
+        "requested": "[0.6.0, 0.6.0]",
+        "resolved": "0.6.0",
+        "contentHash": "Rqe3Tmjsxt3Znc8lCi006xPrcV22E3jWVGaZAFahnRNCF66iZpc4jTLJI2B/qPU2EQF1eWnZq7I/heBLRKf8fQ==",
+        "dependencies": {
+          "SkiaSharp": "[4.153.1]",
+          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.153.1]",
+          "Starlings.Models.EmbeddingGemma2": "[0.6.0]"
+        }
+      },
+      "Starlings.Models.PaddleOcr": {
+        "type": "Direct",
+        "requested": "[0.6.0, 0.6.0]",
+        "resolved": "0.6.0",
+        "contentHash": "NfyorvZUMbjk+nle0de4RW9XED33zb1pPECz+itUUNOb+lTugPDo/dK4po3JLJAPEy1KBC7sgGbNvbQiEWbGcA==",
+        "dependencies": {
+          "Starlings.Acquisition": "[0.6.0]",
+          "Starlings.Models.Abstractions": "[0.6.0]",
+          "Starlings.Runtime.Onnx": "[0.6.0]"
+        }
+      },
+      "Microsoft.ML.OnnxRuntime.Managed": {
+        "type": "Transitive",
+        "resolved": "1.30.0",
+        "contentHash": "KHW+vp+i4Mdf6RhIsMvurTVepafXHjg8/VQ0o6sa2wEK0KzV/4iEoRTUvsymcRP+XPAM/r6kZCaTADdV6Xn4RA==",
+        "dependencies": {
+          "System.Numerics.Tensors": "9.0.0"
+        }
+      },
+      "SkiaSharp": {
+        "type": "Transitive",
+        "resolved": "4.153.1",
+        "contentHash": "TghYLOUaP3q6rTjQw7U9uQaaXh8lEs9rfA1U7/VtmyAptVDtj/SmjtcWzFWmcC/VMWxe3QgbV9uyvqDL7ySFtQ==",
+        "dependencies": {
+          "SkiaSharp.NativeAssets.Win32": "4.153.1",
+          "SkiaSharp.NativeAssets.macOS": "4.153.1"
+        }
+      },
+      "SkiaSharp.NativeAssets.Linux.NoDependencies": {
+        "type": "Transitive",
+        "resolved": "4.153.1",
+        "contentHash": "NrnPjcxjcRau4GMOY0BTpUdMey+MnmLU3jC5AuExEFHPS2NkX1tdkXW0n/c5nQMMHBTAMpHnt7qEOpXs2FNfIQ=="
+      },
+      "SkiaSharp.NativeAssets.macOS": {
+        "type": "Transitive",
+        "resolved": "4.153.1",
+        "contentHash": "YTojWeWIhnpF7uC8vpMxB5wRONKkDB2t3r/nNPA3DL2pgj9fqMXRevA/rIanYazWnco4jo1ufgp3HkXuh1Tz8A=="
+      },
+      "SkiaSharp.NativeAssets.Win32": {
+        "type": "Transitive",
+        "resolved": "4.153.1",
+        "contentHash": "Yqg6rChTVh0BUE8QQxtOA3uUBnihfgID4yex/AvDa0+os2bVcBjmI3Qj9tnOB+R1hd/Jry1Gwl8qw5JI9HZG8Q=="
+      },
+      "Starlings.Acquisition": {
+        "type": "Transitive",
+        "resolved": "0.6.0",
+        "contentHash": "n6edunNZHfs8KHhcW+R/jL24QipwTy4705cUKb9H3mYjqXFtZ5vN0orZPNicUapWajxe0w9CUi+iUC28B/lmBQ=="
+      },
+      "Starlings.Models.Abstractions": {
+        "type": "Transitive",
+        "resolved": "0.6.0",
+        "contentHash": "NXjcC9ycGu+iC7JCXcbOGVcJKi3hIZ+wOPsXcOXhKuME6qA/m+Jdbv/Lilo6dG6+v6c6YL+fiDu59343Dv6WKg==",
+        "dependencies": {
+          "Starlings.Acquisition": "[0.6.0]"
+        }
+      },
+      "Starlings.Models.EmbeddingGemma2": {
+        "type": "Transitive",
+        "resolved": "0.6.0",
+        "contentHash": "8UzR46FZbZrORYQ3DakD/kCuPUbsJNVPN/9zu043SwQ6s9l3q4XlAbqRVQMn8C8SSUaVrvmzttxm/PU4oCzpWw==",
+        "dependencies": {
+          "Starlings.Acquisition": "[0.6.0]",
+          "Starlings.Models.Abstractions": "[0.6.0]",
+          "Starlings.Runtime.Onnx": "[0.6.0]",
+          "Starlings.Tokenizers": "[0.3.6]"
+        }
+      },
+      "Starlings.Runtime.Onnx": {
+        "type": "Transitive",
+        "resolved": "0.6.0",
+        "contentHash": "aRwoz/tJDYYA1LbkyMlnbfx90FSAhByIAoMmANWQ/45UoUTpwVgoP/+TdtNh0kawso9NlCG/iOKTZAELwRxW1g==",
+        "dependencies": {
+          "Microsoft.ML.OnnxRuntime.Managed": "[1.30.0]"
+        }
+      },
+      "Starlings.Tokenizers": {
+        "type": "Transitive",
+        "resolved": "0.3.6",
+        "contentHash": "dNUaUK+g7xop4cM4ZcN2YSZP9c4dHhpenjEwcQfUf0zNGqJE28F28shgU3pDb3LkxpYqqyOyzG19hcWmFJtjQg=="
+      },
+      "System.Numerics.Tensors": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "hyJB4UlpAi19Xr9AXzu2NuagKC4lPfHObNMEAA0HmqFz2rX7wKgzeYzO/jM/eBHDhnUGFFEjk5cOoJaxqg5J4A=="
+      }
+    }
+  }
+}

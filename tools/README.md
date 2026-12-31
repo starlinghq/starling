@@ -236,6 +236,20 @@ Not run by a workflow.
 
 ## Release drills
 
+### `release-drill-rc.sh`
+
+After the Linux drill below, run its 0.6.0 consumer extension from the same checkout. Supply the original
+packed commit for reused archives. Use a new output directory outside the checkout. Keep the logs, SHA256SUMS,
+source.txt and packages.lock.json with the candidate. The full cache, models and binaries are local only.
+The consumer checks the invoice against the existing OCR corpus and PaddleOcrTests, then exercises the E5
+README query. PaddleOCR remains Experimental. Public mode is for the tagged release after publication.
+
+```sh
+tools/release-drill-rc.sh artifacts/release-drill-ai HEAD "$RESULTS/candidate"
+# After publication only
+tools/release-drill-rc.sh public ai-v0.6.0 "$RESULTS/published"
+```
+
 ### `release-drill-ai.sh`
 
 Release-candidate drill for the Starlings packages (plan sections 10 G6 and 14). It proves that a new user can install and run the release candidate without the source checkout, a hidden cache or an upstream tokenizer. From a clean clone of the committed `HEAD` (uncommitted changes are not part of the drill) it packs the ai-dotnet packages with a locked restore and an empty NuGet cache, inspects every nuspec (version, license, readme, commit, exact dependency list with no native ONNX Runtime, no Microsoft.ML.Tokenizers and no FFmpeg bindings package), the packed files and the symbol packages, pushes them to a local folder feed only (never nuget.org), and builds the samples and the checkers in `release-drill/` outside the repository against that feed and nuget.org. It then checks the restore graph, acquires e5 through the sample's download step and runs the samples and checkers with no network against the protected fixtures and bounds.
