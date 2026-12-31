@@ -1,6 +1,6 @@
-# Starlings 0.6.0 · Linux x64 CPU candidate
+# Starlings 0.6.0 · Linux x64 CPU
 
-Only the following six net10.0 packages are candidates for publication. No tag or publication yet.
+The 0.6.0 release scope covers only the following six net10.0 packages.
 The release exception covers support for this version only. Provider APIs remain in the assemblies.
 Use Microsoft.ML.OnnxRuntime 1.30.0 CPU natives. Model assets require explicit acquisition.
 The shared packages carry no independent model qualification.
@@ -10,8 +10,8 @@ The shared packages carry no independent model qualification.
 | Package | Version | Change since 0.5.0 |
 | --- | --- | --- |
 | `Starlings.Runtime.Onnx` | 0.6.0 | `OnnxSessionOptions.ApplyGlibcMmapThreshold`, `GlibcMallocThreshold`, `OnnxSessionDiagnostics.GlibcMmapThresholdDiagnostic` (opt-in, #178); README maturity table lists `ppocrv5-mobile/onnx-fp32-cpu` |
-| `Starlings.Acquisition` | 0.6.0 | README maturity table lists the new BERT and PP-OCRv5 profiles |
-| `Starlings.Models.Abstractions` | 0.6.0 | `ModelProfileCapabilities.Generation` (`ProfileGeneration`, Experimental, #177); README links the reranking sample |
+| `Starlings.Acquisition` | 0.6.0 | Shared acquisition API for the three CPU profiles in scope |
+| `Starlings.Models.Abstractions` | 0.6.0 | `ModelProfileCapabilities.Generation` (`ProfileGeneration`, Experimental, #177) |
 | `Starlings.Models.E5` | 0.6.0 | `E5EncoderOptions.MaxSequenceLength` bounded to 2 to 512 (throws `ArgumentOutOfRangeException` outside) |
 | `Starlings.Models.Gliner2` | 0.6.0 | CPU profile drops the `MALLOC_MMAP_THRESHOLD_` deployment requirement (#178; CUDA keeps it); tokenizer 0.3.6 |
 | `Starlings.Models.PaddleOcr` | 0.6.0 | **new in the publishable set** (PP-OCRv5 mobile OCR, Experimental, #223) |
@@ -57,7 +57,7 @@ The full compatibility drill still builds these 22 packages. None is in the publ
 - `Starlings.Models.Lfm3`
 
 Whisper remains source only. The [earlier full-train proposal](https://github.com/starlinghq/starling/blob/eaedfb82b08454a86fad5c64d8d9a085edbd3915/docs/releases/ai-0.6.0.md)
-records the deferred changes. Its publish list and historical evidence do not apply to this candidate.
+records the deferred changes. Its publish list and historical evidence do not apply to this release.
 
 ## Release decision and evidence
 
@@ -70,6 +70,7 @@ records the deferred changes. Its publish list and historical evidence do not ap
 - Before approval, attach the exact commit, hashes, Linux consumer results, CPU model tests, E5 and GLiNER2
   G1–G3 and one-hour soaks to [#369](https://github.com/starlinghq/starling/issues/369).
   The selected artifact must contain exactly six packages and six symbol archives.
-  See the [consumer drill](../../tools/README.md#release-drill-rcsh).
-- Independent review, required CI and separate maintainer tag and publication approval remain necessary.
+  See the [consumer drill](https://github.com/starlinghq/starling/blob/main/tools/README.md#release-drill-rcsh).
+- The [single-owner exception](https://github.com/starlinghq/starling/issues/207) remains.
+  Independent review, required CI and separate maintainer tag and publication approval remain necessary.
   After publication repeat the locked public restore before downstream adoption.

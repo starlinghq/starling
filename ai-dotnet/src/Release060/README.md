@@ -24,7 +24,23 @@ Maturity is per profile, generated from the registry manifests by `model-pipelin
 
 The following links describe the APIs across versions. Only their CPU instructions apply here.
 
+- [Starlings.Acquisition](https://github.com/starlinghq/starling/tree/main/ai-dotnet/src/Starlings.Acquisition) for model downloads and cache verification
+- [Starlings.Models.Abstractions](https://github.com/starlinghq/starling/tree/main/ai-dotnet/src/Starlings.Models.Abstractions) for shared model contracts
+- [Starlings.Runtime.Onnx](https://github.com/starlinghq/starling/tree/main/ai-dotnet/src/Starlings.Runtime.Onnx) for CPU session options
 - [Starlings.Models.E5](https://github.com/starlinghq/starling/tree/main/ai-dotnet/src/Starlings.Models.E5) for multilingual embeddings
 - [Starlings.Models.Gliner2](https://github.com/starlinghq/starling/tree/main/ai-dotnet/src/Starlings.Models.Gliner2) for English entity extraction
 - [Starlings.Models.PaddleOcr](https://github.com/starlinghq/starling/tree/main/ai-dotnet/src/Starlings.Models.PaddleOcr) for text detection and recognition from decoded pixels
 - [Release scope and limitations](https://github.com/starlinghq/starling/blob/main/docs/releases/ai-0.6.0.md)
+
+For OCR files, skip the EmbeddingGemma2 imaging adapter mentioned in the source guide.
+The [package consumer](https://github.com/starlinghq/starling/tree/main/tools/release-drill/rc-consumer)
+uses SkiaSharp and SkiaSharp.NativeAssets.Linux.NoDependencies 4.153.1 directly.
+With a loaded PaddleOcrEngine and a valid image path, decode unpremultiplied RGBA pixels as follows.
+
+```csharp
+using var codec = SKCodec.Create(path);
+using var decoded = SKBitmap.Decode(codec,
+    new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+var lines = engine.Recognize(PaddleOcrImage.FromRgba32(
+    decoded.Width, decoded.Height, decoded.GetPixelSpan(), decoded.RowBytes));
+```
