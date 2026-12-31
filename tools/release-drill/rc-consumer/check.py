@@ -2,24 +2,13 @@
 import base64
 import hashlib
 import json
-import re
 import sys
-import xml.etree.ElementTree as ET
-import zipfile
 from pathlib import Path
 
-root = Path(__file__).resolve().parents[3]
+from packages import PACKAGES, ROOT as root, require, verify
+
 feed, commit, phase = sys.argv[1:]
-record = (root / "docs/releases/ai-0.6.0.md").read_text()
-expected = set(re.findall(r"^\| `(Starlings\.[\w.]+)` \| 0\.6\.0 \|", record, re.M))
-
-
-def require(ok, detail):
-    if not ok:
-        sys.exit(detail)
-
-
-require(len(expected) == 28 and "Starlings.Models.PaddleOcr" in expected, "Unexpected release record")
+expected = set(PACKAGES)
 if phase == "feed":
     invoice = root / "model-pipeline/reference/corpus"
     case = next(c for c in map(json.loads, (invoice / "ocr-corpus-v1.jsonl").read_text().splitlines())
@@ -30,21 +19,10 @@ if phase == "feed":
     Path("expected.txt").write_text("\n".join(case["lines"]))
     if feed == "public":
         sys.exit(0)
-    files = {p.name for p in Path(feed).glob("*.nupkg")}
-    wanted = {f"{name}.0.6.0.nupkg" for name in expected}
-    require(files == wanted, f"Incorrect candidate feed: missing {wanted-files}, extra {files-wanted}")
-    for name in sorted(expected):
-        package = Path(feed) / f"{name}.0.6.0.nupkg"
-        with zipfile.ZipFile(package) as z:
-            meta = ET.fromstring(z.read(name + ".nuspec")).find("{*}metadata")
-        require(meta.findtext("{*}id") == name and meta.findtext("{*}version") == "0.6.0" and
-                meta.find("{*}repository").get("commit") == commit, f"Wrong identity or commit: {package}")
-        for dep in meta.iterfind(".//{*}dependency"):
-            if dep.get("id") == "Starlings.Tokenizers":
-                require(dep.get("version") == "[0.3.6]", f"Incorrect tokenizer pin: {package}")
-        print(hashlib.sha256(package.read_bytes()).hexdigest(), package.name)
+    print(verify(Path(feed), commit), end="")
 else:
     deps = json.loads(Path("packages.lock.json").read_text())["dependencies"]["net10.0"]
+    require(expected <= deps.keys(), f"Missing packages: {expected - deps.keys()}")
     pin = json.loads((root / "ai-dotnet/src/Starlings.Models.E5/packages.lock.json").read_text())
     token = deps["Starlings.Tokenizers"]
     require(token["type"] == "Transitive" and token["resolved"] == "0.3.6" and

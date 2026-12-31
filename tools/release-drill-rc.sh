@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# After release-drill-ai.sh: release-drill-rc.sh FEED PACKED_SHA NEW_DIR
+# After packages.py select: release-drill-rc.sh FEED PACKED_SHA NEW_DIR
 # After publication: release-drill-rc.sh public TAGGED_SHA NEW_DIR
 set -euo pipefail
 [[ $# == 3 ]] || exit 2
@@ -24,7 +24,7 @@ dotnet restore --locked-mode --force "${sources[@]}" | tee locked.log
 python3 "$template/check.py" "$feed" "$commit" lock | tee graph.log
 dotnet build --no-restore -c Release | tee build.log
 failed=0
-for sample in ocr e5; do
+for sample in ocr e5 gliner2; do
     dotnet bin/Release/net10.0/Consumer.dll "$sample" invoice.png expected.txt >"$sample.log" 2>&1 || failed=1
     cat "$sample.log"
 done

@@ -93,6 +93,13 @@ Matrix rows beyond Linux x64 need qualification runs on that platform (P-018, wo
 
 ## Regression support
 
+**Exception for ai-v0.6.0 only.** The maintainer approved a Linux x64 CPU release limited to the
+[six listed packages](releases/ai-0.6.0.md). Require model tests, release-set G1–G3 and one-hour soaks
+for E5 and GLiNER2 CPU on the frozen commit. PaddleOCR remains Experimental. This tag makes no CUDA
+support claim and is exempt from the pre-tag RTX 3090 run below. Deferred profiles have no new
+qualification in this release. Keep scheduled checks, all failures and existing support windows.
+The normal pre-tag requirement applies again to subsequent releases.
+
 Regression support applies to **Stable** profiles only (`.github/SUPPORT.md`). Earlier maturities get best-effort fixes. The qualification job `experimental` runs the onboarding routes of the Experimental CPU profiles of Kev-0.8B, QwenChat and Whisper on the same schedule; it reports (a warning and the step summary) and never fails the workflow, and it is not regression support.
 
 A regression is any of the following, on a supported matrix row:

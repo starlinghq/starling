@@ -4,13 +4,13 @@
     <IsPackable>true</IsPackable>
     <!-- Trim, AOT and single-file analyzers on (warnings are errors). -->
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>Backend-neutral types shared by the Starlings model packages: CapabilityStatus, ITextEmbedder and IReranker, experimental Reranking helpers and multi-vector retrieval (IMultiVectorEmbedder, MultiVectorEmbedding, MaxSim and MultiVectorReranker), IModelAssets for a package's asset lock and explicit acquisition, InputTooLongException, and ModelProfileCapabilities, the capability record generated from registry manifests. No ONNX Runtime dependency; references only Starlings.Acquisition (BCL only). Maturity is per model profile (Stable, Preview or Experimental): see the README.</Description>
+    <Description>0.6.0 Linux x64 CPU only. Backend-neutral types shared by the Starlings model packages: CapabilityStatus, ITextEmbedder and IReranker, experimental Reranking helpers and multi-vector retrieval (IMultiVectorEmbedder, MultiVectorEmbedding, MaxSim and MultiVectorReranker), IModelAssets for a package's asset lock and explicit acquisition, InputTooLongException, and ModelProfileCapabilities, the capability record generated from registry manifests. No ONNX Runtime dependency; references only Starlings.Acquisition (BCL only). Maturity is per model profile (Stable, Preview or Experimental): see the README.</Description>
     <PackageTags>embeddings;reranking;model;capabilities;abstractions</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="../Release060/README.md" Pack="true" PackagePath="" />
   </ItemGroup>
 
   <ItemGroup>

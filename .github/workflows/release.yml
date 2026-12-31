@@ -7,7 +7,7 @@ name: release
 # 1. candidate: boundary check; the tag must equal the ai-dotnet version, point at a commit on main and have a release
 #    record docs/releases/ai-<version>.md. The release drill (tools/release-drill-ai.sh --no-model) then packs every
 #    package from a clean clone, inspects each nuspec, and installs them into clean consumers outside the checkout. The
-#    publishable set (every drilled package except those listed in HELD) is uploaded as the `packages` artifact.
+#    publishable set (the explicit 0.6.0 CPU allowlist) is uploaded as the `packages` artifact.
 # 2. publish: waits for approval on the `release` environment, pushes exactly those bytes to nuget.org with NuGet
 #    trusted publishing (a short-lived key from GitHub OIDC; no stored API key), and creates the GitHub release with the
 #    release record as notes.
@@ -29,9 +29,6 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  # Package ids (space-separated) that are built and drilled but never published. The FFmpeg video adapters' legal
-  # review (decision D2) was cleared on 2026-10-15 (docs/kickoff.md, EmbeddingGemma 2 admission), so they are not held.
-  HELD: ""
 
 jobs:
   candidate:
@@ -39,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      digest: ${{ steps.scope.outputs.digest }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -79,19 +77,14 @@ jobs:
       # downloaded from the Hub and matched against the fixtures. --no-model skips the 470 MB model download.
       - name: Release drill
         run: tools/release-drill-ai.sh --no-model
-      - name: Publishable set
+      - name: Select CPU release archives
+        id: scope
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          mkdir -p packages
-          for nupkg in artifacts/release-drill-ai/*.nupkg; do
-            id="$(basename "$nupkg" ".${{ steps.version.outputs.version }}.nupkg")"
-            if [[ " ${HELD} " == *" ${id} "* ]]; then
-              echo "held: ${id}"
-              continue
-            fi
-            cp "$nupkg" "${nupkg%.nupkg}.snupkg" packages/
-          done
-          ls -l packages
-          sha256sum packages/*.nupkg
+          python3 -I tools/release-drill/rc-consumer/packages.py select "$VERSION" "$GITHUB_SHA" artifacts/release-drill-ai packages > SHA256SUMS
+          cat SHA256SUMS
+          echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: packages
@@ -102,7 +95,7 @@ jobs:
   publish:
     name: publish to nuget.org
     needs: candidate
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     environment: release # required reviewer; NUGET_USER is a variable of this environment
     permissions:
@@ -120,15 +113,12 @@ jobs:
           name: packages
           path: packages
       - name: Packages are the drilled candidate
+        env:
+          EXPECTED: ${{ needs.candidate.outputs.digest }}
         run: |
-          ls -l packages
-          for id in ${HELD}; do
-            if [[ -e "packages/${id}.${VERSION}.nupkg" ]]; then
-              echo "::error::${id} is held from publishing."
-              exit 1
-            fi
-          done
-          sha256sum packages/*.nupkg packages/*.snupkg
+          python3 -I tools/release-drill/rc-consumer/packages.py verify "$VERSION" "$GITHUB_SHA" packages > SHA256SUMS
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          echo "$EXPECTED  SHA256SUMS" | sha256sum -c -
       - name: NuGet login (OIDC)
         id: nuget
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
@@ -140,26 +130,12 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
-          order=(
-            Starlings.Acquisition Starlings.Runtime.Onnx Starlings.Models.Abstractions Starlings.Generation.Abstractions
-            Starlings.Generation.OnnxGenAI Starlings.Runtime.OnnxWeb Starlings.Models.E5 Starlings.Models.E5.Extensions.AI
-            Starlings.Models.Gliner2 Starlings.Models.EmbeddingGemma2 Starlings.Models.Qwen35 Starlings.Models.Qwen35.OnnxGenAI
-            Starlings.Models.Kev Starlings.Models.QwenChat Starlings.Models.Bert Starlings.Models.Lfm3 Starlings.Models.PaddleOcr
-          )
-          pushed=()
-          push() {
-            dotnet nuget push "packages/$1.${VERSION}.nupkg" --api-key "${NUGET_API_KEY}" \
+          # The verified artifact contains exactly these six packages, in dependency order.
+          for id in Starlings.Acquisition Starlings.Runtime.Onnx Starlings.Models.Abstractions \
+                    Starlings.Models.PaddleOcr Starlings.Models.E5 Starlings.Models.Gliner2; do
+            dotnet nuget push "packages/$id.$VERSION.nupkg" --api-key "${NUGET_API_KEY}" \
               --source https://api.nuget.org/v3/index.json
-            pushed+=("$1")
-          }
-          for id in "${order[@]}"; do
-            [[ -f "packages/${id}.${VERSION}.nupkg" ]] && push "${id}"
           done
-          for nupkg in packages/*.nupkg; do
-            id="$(basename "$nupkg" ".${VERSION}.nupkg")"
-            [[ " ${pushed[*]} " == *" ${id} "* ]] || push "${id}"
-          done
-          echo "pushed ${#pushed[@]} packages: ${pushed[*]}"
       # The GitHub release through the REST API (actions/github-script), so the runner needs no gh CLI. A rerun
       # resumes: an existing release for the tag is kept as it is (title, notes, pre-release flag) and only the
       # assets it lacks are uploaded; an asset already there with a different size fails the step.
