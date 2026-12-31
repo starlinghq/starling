@@ -1,0 +1,170 @@
+{
+  "source": "main",
+  "manifest": "model-pipeline/registry/lfm3-1.7b/onnx-fp32-cpu/manifest.yaml",
+  "manifest_sha256": "8bbf7b199dc11d396a833a6df5f68f1076ca09a28f15b943628781d54459a00f",
+  "verified": "c680759afee1ce8310c90d6c621f4558200dee77",
+  "discovery_complete": true,
+  "sources": [
+    {
+      "profile": "lfm3-1.7b/onnx-fp32-cpu",
+      "role": "code",
+      "url": "https://huggingface.co/LiquidAI/LFM3-1.7B",
+      "pinned": "40ebe0aa6662c9d40389c2f5d565b6a2c6aebacd",
+      "tracked": false,
+      "status": "changed",
+      "upstream": "7cc1515f8f952461f4b2a4da1ffdeb4df4e4727a",
+      "latest_known": null,
+      "new_since_known": false,
+      "detail": "",
+      "changed_files": [
+        {
+          "path": ".eval_results/LFM3-1.7B.yaml",
+          "change": "added",
+          "kind": "config",
+          "locked": false
+        },
+        {
+          "path": ".eval_results/ifbench.yaml",
+          "change": "added",
+          "kind": "config",
+          "locked": false
+        },
+        {
+          "path": "README.md",
+          "change": "modified",
+          "kind": "card",
+          "locked": false
+        },
+        {
+          "path": "assets/icons/api.svg",
+          "change": "modified",
+          "kind": "config",
+          "locked": false
+        },
+        {
+          "path": "assets/icons/blog.svg",
+          "change": "modified",
+          "kind": "config",
+          "locked": false
+        },
+        {
+          "path": "assets/icons/docs.svg",
+          "change": "modified",
+          "kind": "config",
+          "locked": false
+        },
+        {
+          "path": "assets/icons/try.svg",
+          "change": "modified",
+          "kind": "config",
+          "locked": false
+        },
+        {
+          "path": "chat_template.jinja",
+          "change": "modified",
+          "kind": "tokenizer",
+          "locked": true
+        },
+        {
+          "path": "config.json",
+          "change": "modified",
+          "kind": "config",
+          "locked": true
+        },
+        {
+          "path": "configuration_lfm3.py",
+          "change": "removed",
+          "kind": "config",
+          "locked": false
+        },
+        {
+          "path": "lfm3_conv.py",
+          "change": "removed",
+          "kind": "config",
+          "locked": false
+        },
+        {
+          "path": "modeling_lfm3.py",
+          "change": "removed",
+          "kind": "config",
+          "locked": false
+        }
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G3",
+        "G6"
+      ]
+    },
+    {
+      "profile": "lfm3-1.7b/onnx-fp32-cpu",
+      "role": "weights",
+      "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-ONNX",
+      "pinned": "c680759afee1ce8310c90d6c621f4558200dee77",
+      "tracked": true,
+      "status": "changed",
+      "upstream": "44ce599cf0f10ae75fd573cacc3cf716cad080c4",
+      "latest_known": "57c125dfa29f2d39157e280b1d1f7480b8736d8d",
+      "new_since_known": true,
+      "detail": "",
+      "changed_files": [
+        {
+          "path": "README.md",
+          "change": "modified",
+          "kind": "card",
+          "locked": false
+        },
+        {
+          "path": "chat_template.jinja",
+          "change": "modified",
+          "kind": "tokenizer",
+          "locked": true
+        },
+        {
+          "path": "configuration_lfm3.py",
+          "change": "modified",
+          "kind": "config",
+          "locked": false
+        },
+        {
+          "path": "tokenizer_config.json",
+          "change": "modified",
+          "kind": "tokenizer",
+          "locked": false
+        }
+      ],
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G3",
+        "G6"
+      ]
+    }
+  ],
+  "comparison": {
+    "G0": {
+      "baseline": "not-run",
+      "observed": "not-run"
+    },
+    "G1": {
+      "baseline": "not-run",
+      "observed": "not-run"
+    },
+    "G2": {
+      "baseline": "not-run",
+      "observed": "not-run"
+    },
+    "G3": {
+      "baseline": "not-run",
+      "observed": "not-run"
+    },
+    "G6": {
+      "baseline": "not-run",
+      "observed": "not-run"
+    }
+  },
+  "decision": "retain pins; discovery supplies no gate evidence"
+}
