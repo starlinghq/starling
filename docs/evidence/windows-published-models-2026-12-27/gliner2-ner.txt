@@ -1,0 +1,14 @@
+packages: Starlings.Models.Gliner2 0.5.0, Starlings.Tokenizers 0.3.4
+onnxruntime: native 1.30.0, session providers CPUExecutionProvider
+text: Apple CEO Tim Cook announced the iPhone 15 in Cupertino on September 12, 2023.
+  person: Tim Cook [10, 18) 1.0000
+  organization: Apple [0, 5) 1.0000
+  location: Cupertino [46, 55) 1.0000
+  date: September 12, 2023 [59, 77) 1.0000
+  product: iPhone 15 [33, 42) 1.0000
+text: Marie Curie won the Nobel Prize in Physics in 1903 together with Pierre Curie
+  person: Marie Curie [0, 11) 1.0000
+  person: Pierre Curie [65, 77) 1.0000
+  organization: Nobel Prize [20, 31) 0.9991
+  date: 1903 [46, 50) 0.9996
+long input rejected: 618 tokens > 512

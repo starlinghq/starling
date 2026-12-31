@@ -46,7 +46,7 @@
 # Memory: the host may be running other work. Everything runs one step at a time
 # (no background preparation, one test module at a time), and before each heavy step (a build, a test module, a gate
 # producer, a soak) the script asks `agent-budget level` when that command is on PATH: on `critical` it waits with
-# `agent-budget alert --from critical --timeout 300` (repeatedly) before going on, on `tight` builds use -m:2.
+# `agent-budget alert --from critical --timeout 300` (repeatedly) before going on. Builds use at most two workers.
 #
 # Release inputs that are not in Git (media from Wikimedia Commons, the pinned FFmpeg builds, the fixture image set)
 # are prepared under the work directory, each verified against the SHA-256 digests in Git by its producer or by the
@@ -109,10 +109,10 @@ finish() {
     exit "$rc"
 }
 
-# Memory budget of the host (see the header). DOTNET_M is -m:2 for builds while the level is tight.
-DOTNET_M=()
+# Memory budget of the host (see the header). Bound build workers even on an otherwise idle workstation: MSBuild's
+# host-sized default can create many child nodes, and this run shares the machine with other jobs.
+DOTNET_M=(-m:2 --disable-build-servers -p:UseSharedCompilation=false)
 budget() {  # budget <what>: wait while the level is critical
-    DOTNET_M=()
     command -v agent-budget >/dev/null 2>&1 || return 0
     local level
     level="$(agent-budget level 2>/dev/null || echo unknown)"
@@ -121,7 +121,6 @@ budget() {  # budget <what>: wait while the level is critical
         agent-budget alert --from critical --timeout 300 >/dev/null 2>&1 || true
         level="$(agent-budget level 2>/dev/null || echo unknown)"
     done
-    [[ $level == tight ]] && DOTNET_M=(-m:2)
     return 0
 }
 
@@ -240,15 +239,17 @@ echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >>"$OUT/environment.txt"
 
 # ---------------------------------------------------------------------------------------------------------------------
 log "builds"
-BUILD_OK=1
 build() {  # build <log name> <dotnet build args...>
     local name=$1
     shift
     budget "build $name"
     if dotnet build "$@" -c Release -v q -nologo -p:RestoreLockedMode=true "${DOTNET_M[@]}" >"$OUT/build-$name.log" 2>&1; then :; else
-        BUILD_OK=0
         log "build $name failed (build-$name.log)"
-        return 1
+        tail -n 40 "$OUT/build-$name.log" >&2
+        record all "build $name" "failed (build-$name.log)"
+        # A previous build's output may still exist in the persistent work directory. Never run producers or soaks
+        # with that stale executable after a failed build of the commit being qualified.
+        finish
     fi
 }
 build fidelity ai-dotnet/tools/Starlings.Fidelity.Tool.Cuda
@@ -258,9 +259,7 @@ build acquisition ai-dotnet/tools/Starlings.Acquisition.Tool
 TOOL=(dotnet ai-dotnet/tools/Starlings.Fidelity.Tool.Cuda/bin/Release/net10.0/Starlings.Fidelity.Tool.dll)
 QWEN=(dotnet "$B/qwen35-fidelity/Starlings.Qwen35.Fidelity.dll")
 SOAK=(dotnet "$B/soak/Starlings.Soak.Tool.dll")
-if [[ $BUILD_OK != 1 ]]; then
-    record all builds failed
-fi
+record all builds passed
 
 # ---------------------------------------------------------------------------------------------------------------------
 PROFILES=(

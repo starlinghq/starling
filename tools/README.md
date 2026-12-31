@@ -6,6 +6,18 @@ Repository scripts: checks, release drills, qualification helpers and code gener
 
 ## Checks
 
+### `windows-model-report.ps1`
+
+Runs issue #78's Windows x64 report on the published 0.5.0 packages, with real model weights. Requires PowerShell 7 and the pinned .NET SDK on Windows x64.
+
+```powershell
+./tools/windows-model-report.ps1 -Version 0.5.0 -OutDirectory artifacts/windows-model-report
+```
+
+Copies the README quickstart code and E5Search, Gliner2Ner and QwenChat sample sources into fresh projects outside the checkout. Restores only from nuget.org into a new package cache, verifies the Starlings package versions and absence of project references, downloads the pinned assets anonymously into a fresh model cache, and runs inference with proxy variables pointing at a closed port. This is an offline smoke check, not network-namespace isolation. It records full output, package locks, CPU/Windows details, `dotnet --info` and whether the three quickstart scores match the README to three decimals in `report.json`. Any failed command or score mismatch makes the report fail. Temporary model and package caches are removed at the end; reports contain no weights. It changes no compatibility or gate status.
+
+CI: an explicit `workflow_dispatch` of `ci` with `windows_model_report=true` runs job `published model report (windows x64)` and uploads `windows-published-model-report`. Ordinary PR and push runs skip this model download.
+
 ### `check-boundary.py`
 
 Fails if any tracked file, file name or commit names a term that must never appear in this repository (a boundary with an unrelated older project). The terms are stored only as SHA-256 hashes, so the script does not name them either. It scans text lowercased and split into words, decompresses `.gz` files, and decodes embedded base64 (16 or more characters) and hex (32 or more) runs, so a term inside a fixture or test model is found too.
@@ -146,7 +158,7 @@ STARLING_MODELS=<model cache> STARLING_EMBEDDINGGEMMA2_VIDEO_TENSORS=<dir> \
 
 Run it from a clean checkout of the commit to tag; the commit is recorded, and a modified tracked file fails the check `checkout-clean`. Order: inventory, reference environments, builds, model acquisition (the seven Stable CUDA profiles with `acquire-models.sh`; for Kev's two CUDA profiles the five bundle files `KevModelAssets` pins, from the bundles' hosting repositories with `qualification.py lock-hosted`, since the upstream Kev repositories do not hold them), test inputs (`ci/eg2-test-inputs.sh`) and release inputs, the CUDA test projects of e5, GLiNER2, EmbeddingGemma 2, Qwen3.5 and Kev (each judged by its exit status, and all of them by `ci/check-trx.py`), G1, G2 and G3 of each Stable CUDA profile on its accepted P-030 release sets, then one short soak per Stable CUDA profile (a smoke test: wrong outputs, errors and crashes fail it; its growth verdict is recorded but not binding). Every check is a line `<profile> <check> <result>` in `<out>/summary.tsv`, rendered with the test modules' table in `<out>/summary.md`; a check whose input is missing is `not-run`, never `passed`. The exit status (also in `<out>/exit-code`) is 0 only if every check passed. `<out>` also holds `status.txt` (progress), `environment.txt` (GPU, driver, CPU, memory, tools, checkout), the logs, `tests/<module>/` (TRX), `gates/<profile>/` (evaluator reports) and `soak/<workload>/`: the layout of the former artifact `qualification-cuda`. The maintainer records `summary.md` and `environment.txt` in `docs/evidence/gpu-regression-<date>/`.
 
-It runs one step at a time (one test module, one producer, one soak), and before each heavy step asks `agent-budget level` when that command is on the path, waiting while the level is `critical` and building with `-m:2` while it is `tight`. It never sets `RUNNER_ENVIRONMENT` and unsets it for its run: tests that inject fatal signals may run only on GitHub-hosted runners (`RUNNER_ENVIRONMENT=github-hosted`). G2 reference tensors are downloaded with `fetch-release-references.py`, never regenerated. Writes nothing to `model-pipeline/protected/`.
+It runs one step at a time (one test module, one producer, one soak), and before each heavy step asks `agent-budget level` when that command is on the path, waiting while the level is `critical`. Builds use at most two workers with build servers disabled. A prerequisite tool build failure stops the run before model acquisition, tests or soaks, so a failed build cannot leave the run using an old executable from the work cache. It never sets `RUNNER_ENVIRONMENT` and unsets it for its run: tests that inject fatal signals may run only on GitHub-hosted runners (`RUNNER_ENVIRONMENT=github-hosted`). G2 reference tensors are downloaded with `fetch-release-references.py`, never regenerated. Writes nothing to `model-pipeline/protected/`.
 
 CI: none (local only).
 

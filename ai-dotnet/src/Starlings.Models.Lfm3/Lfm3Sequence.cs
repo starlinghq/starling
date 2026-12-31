@@ -130,7 +130,6 @@ public sealed class Lfm3Sequence : IGenerationSequence
         if (_pending >= 0)
         {
             int id = _pending;
-            _pending = -1;
             Run([id], cancellationToken);
         }
 
@@ -254,6 +253,9 @@ public sealed class Lfm3Sequence : IGenerationSequence
         _past = values[1..];
         _pastOwner = outputs;
         _processed = past + n;
+        // AppendTokens and Step both include any pending token in this run. Consume it only after success,
+        // so cancellation leaves the request state available for a retry.
+        _pending = -1;
         _hasLogits = true;
     }
 

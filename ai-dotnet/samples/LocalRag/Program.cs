@@ -204,7 +204,8 @@ static async Task<PersistedIndex?> ReadIndexAsync(string path)
 {
     try
     {
-        return await JsonSerializer.DeserializeAsync<PersistedIndex>(File.OpenRead(path));
+        await using var stream = File.OpenRead(path);
+        return await JsonSerializer.DeserializeAsync<PersistedIndex>(stream);
     }
     catch (Exception ex) when (ex is IOException or JsonException or NotSupportedException)
     {
