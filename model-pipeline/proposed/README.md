@@ -6,6 +6,7 @@ Nothing here is binding, and nothing here changes a tolerance, gate or capabilit
 
 | Directory | Proposal | Item |
 | --- | --- | --- |
+| [`bge-m3/heads/`](bge-m3/heads/PROPOSED.md) | Local projection locks and eight development observations for sparse weights and token vectors | #282 |
 | `qwen3.5-0.8b/template/` | Chat-template corpus, 85 cases rendered by the pinned upstream renderer (P-029) | R8 |
 | `qwen3.5-0.8b/long-context/` | Long-context evidence above 1,666 tokens (fp32x CPU) | R8 |
 | `qwen3.5-0.8b/ortgenai-int4-cpu/` | int4 CPU reference: the same int4 graph through the upstream Python binding on prompts-v1 (22 prompts); no tolerance proposed as a file | #163 |

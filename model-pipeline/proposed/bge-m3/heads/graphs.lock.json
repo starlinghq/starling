@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "name": "bge-m3-heads-local-export",
+  "repository": "BAAI/bge-m3",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "profile": "bge-m3/onnx-fp32-cpu",
+  "candidate_sha256": "f06614dcbf7d255e46ac6370b482ba67bb84c952c63c010c79557fd5ba634f87",
+  "source_lock_sha256": "25c58e23356952d7cd46496708d84c30e5998be0fc9be9941db71db3326f9501",
+  "format": "local-only",
+  "opset": 17,
+  "files": [
+    {
+      "path": "sparse.onnx",
+      "size": 4545,
+      "sha256": "97023550209db08732f28cd396eb15677a466fcdf9f0164b67c7d5bdb7e15cfa"
+    },
+    {
+      "path": "colbert.onnx",
+      "size": 4198842,
+      "sha256": "665ab2bc092925d02371d5df414f17e08ef322456f25a3d08e4c73eae2b0bcf5"
+    }
+  ]
+}

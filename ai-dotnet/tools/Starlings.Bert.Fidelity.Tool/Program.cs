@@ -9,6 +9,11 @@ return ToolMain.Run(ToolBody);
 
 int ToolBody()
 {
+    if (args is ["--bge-m3-heads", var snapshot, var heads, var input, var directory])
+    {
+        return BgeM3Capture.Run(snapshot, heads, input, directory);
+    }
+
     var options = new Dictionary<string, string>(StringComparer.Ordinal);
     for (int i = 0; i < args.Length; i += 2)
     {
