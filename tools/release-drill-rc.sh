@@ -19,8 +19,8 @@ export NUGET_PACKAGES="$PWD/packages" NUGET_HTTP_CACHE_PATH="$PWD/http-cache" ST
 unset HF_TOKEN
 sources=(--source https://api.nuget.org/v3/index.json)
 if [[ $feed != public ]]; then sources+=(--source "$feed"); fi
-dotnet restore --use-lock-file "${sources[@]}" | tee restore.log
-dotnet restore --locked-mode --force "${sources[@]}" | tee locked.log
+dotnet restore -p:WarningsAsErrors=NU1608 --use-lock-file "${sources[@]}" | tee restore.log
+dotnet restore -p:WarningsAsErrors=NU1608 --locked-mode --force "${sources[@]}" | tee locked.log
 python3 "$template/check.py" "$feed" "$commit" lock | tee graph.log
 dotnet build --no-restore -c Release | tee build.log
 failed=0

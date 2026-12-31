@@ -22,6 +22,13 @@ E5 and GLiNER2 pin the published Starlings.Tokenizers [0.3.6]. OCR has no tokeni
 Keep exact [0.6.0] sibling pins together. An application using any deferred 0.5.0 sibling must keep
 its compatible package set or isolate the 0.6.0 consumer. No existing version or hosted asset changes.
 
+**Mixed applications.** In a clean local feed containing both versions, PaddleOCR and GLiNER2 0.6.0
+restored together. Combining PaddleOCR 0.6.0 with EmbeddingGemma2 0.5.0 produced NU1608 for
+Acquisition, Models.Abstractions and Runtime.Onnx. NuGet resolved all three at 0.6.0 despite
+EmbeddingGemma2's exact 0.5.0 pins. Even locked restore warned and exited zero by default.
+Treating NU1608 as an error rejected that graph. Keep existing 0.5.0 applications on their own
+locks. A standalone ReceiptReader still needs verification against the published packages.
+
 ## Deferred packages
 
 The full compatibility drill still builds these 22 packages. None is in the publication artifact.
