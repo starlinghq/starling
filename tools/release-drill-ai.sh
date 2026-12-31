@@ -239,7 +239,12 @@ if unshare -rn true 2>/dev/null; then
     offline() { unshare -rn "$@"; }
 else
     offline_how="proxy variables pointing at a closed port (unshare unavailable; weaker)"
-    offline() { HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 NO_PROXY= "$@"; }
+    offline() {
+        # curl and .NET can prefer inherited lowercase settings to the uppercase values.
+        local closed=http://127.0.0.1:9
+        HTTP_PROXY=$closed HTTPS_PROXY=$closed ALL_PROXY=$closed NO_PROXY= \
+            http_proxy=$closed https_proxy=$closed all_proxy=$closed no_proxy= "$@"
+    }
 fi
 
 step "0. Inputs"
