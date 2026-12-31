@@ -190,13 +190,18 @@ read access. The fetch script pins the revision and verifies the checksum
 manifest and all 64 files it lists. For a qualification run, use a fresh
 download directory and set the fixture path after verification succeeds.
 
-```sh
-BUNDLE=$(mktemp -d)
-tools/ci/fetch-eg2-video-fixtures.sh "$BUNDLE" && export STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES="$BUNDLE"
-tools/ci/eg2-test-inputs.sh "$TEST_INPUTS"
-source "$TEST_INPUTS/env"
-dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg.Tests -c Release
-dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg9.Tests -c Release
+Run the following as one Bash block from the repository root. Set `TEST_INPUTS`
+to the test input directory first. Each step runs only if the preceding step succeeds.
+
+```bash
+unset STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES &&
+BUNDLE=$(mktemp -d) &&
+tools/ci/fetch-eg2-video-fixtures.sh "$BUNDLE" &&
+export STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES="$BUNDLE" &&
+tools/ci/eg2-test-inputs.sh "$TEST_INPUTS" &&
+source "$TEST_INPUTS/env" &&
+dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg.Tests -c Release &&
+dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg9.Tests -c Release &&
 dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Tests -c Release
 ```
 
