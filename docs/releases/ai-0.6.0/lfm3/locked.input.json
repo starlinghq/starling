@@ -1,0 +1,434 @@
+{
+  "LiquidAI/LFM3-1.7B": {
+    "40ebe0aa6662c9d40389c2f5d565b6a2c6aebacd": {
+      "sha": "40ebe0aa6662c9d40389c2f5d565b6a2c6aebacd",
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "blobId": "6d2346e3c9f233ca07abefd3530497b08ca878af"
+        },
+        {
+          "rfilename": "LICENSE",
+          "blobId": "25e731c697c4fe4c52ee654cedf7106a827748d2"
+        },
+        {
+          "rfilename": "README.md",
+          "blobId": "7d613b7eebca96021d121f479f64670d130f570e"
+        },
+        {
+          "rfilename": "assets/icons/api.svg",
+          "blobId": "8626acd537902ba4761fd62eec2bfae363197bd2"
+        },
+        {
+          "rfilename": "assets/icons/blog.svg",
+          "blobId": "186f835548622364993de5843a3bd33eb7bb935c"
+        },
+        {
+          "rfilename": "assets/icons/docs.svg",
+          "blobId": "ab29c7f647f30fbf9cfa7c5880fae78963667c00"
+        },
+        {
+          "rfilename": "assets/icons/try.svg",
+          "blobId": "e4c1624c3225c6d3f8b302f52bb0339ddc20fbc2"
+        },
+        {
+          "rfilename": "assets/lfm3-edge-inference.webp",
+          "blobId": "d5253663ae09494833b2e61fd041bc455eb03b82"
+        },
+        {
+          "rfilename": "assets/lfm3-gpu-throughput-b300.png",
+          "blobId": "659e2bf2de26130a2d93ef3f329935683916cc0f"
+        },
+        {
+          "rfilename": "assets/lfm3-post-training-recipe.webp",
+          "blobId": "4d1ba5945031f92b64ba31cc0fca6765fe5dc604"
+        },
+        {
+          "rfilename": "assets/lfm3-pre-training-recipe.webp",
+          "blobId": "c71f9250bca05d41a14ab063ee2b7054c8654cd1"
+        },
+        {
+          "rfilename": "assets/liquid-ai-banner.webp",
+          "blobId": "6215ed705c92655e6dbf40f955abc1169f3c3516"
+        },
+        {
+          "rfilename": "chat_template.jinja",
+          "blobId": "d0747b8b5fc99eaecfe02a04eefcff75eb181334"
+        },
+        {
+          "rfilename": "config.json",
+          "blobId": "99c878848ecd01f7b599148315c84634b5c5c656"
+        },
+        {
+          "rfilename": "configuration_lfm3.py",
+          "blobId": "a3cc0e726e8f4656f8468df5c8445f26e6dc8464"
+        },
+        {
+          "rfilename": "generation_config.json",
+          "blobId": "828e9a1ac7789d8b38af0dfe573ab6362598745b"
+        },
+        {
+          "rfilename": "lfm3_conv.py",
+          "blobId": "a1b67afdb605452f5a99751862863d5460a1fa69"
+        },
+        {
+          "rfilename": "model.safetensors",
+          "blobId": "fe4026d62a6850c14abd481137e151920a37072f"
+        },
+        {
+          "rfilename": "modeling_lfm3.py",
+          "blobId": "0ccffc7ed179c2e3aaa19ab93bba735abb1d124d"
+        },
+        {
+          "rfilename": "special_tokens_map.json",
+          "blobId": "5d871daaacbf26aaa9cb47c2935f30e797ee35a7"
+        },
+        {
+          "rfilename": "tokenizer.json",
+          "blobId": "6378e4e44d17d17b8acfd77923e66aef8c495234"
+        },
+        {
+          "rfilename": "tokenizer_config.json",
+          "blobId": "562b1ed0762f36c964646b8737081ced6af40754"
+        }
+      ]
+    },
+    "main": {
+      "sha": "40ebe0aa6662c9d40389c2f5d565b6a2c6aebacd",
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "blobId": "6d2346e3c9f233ca07abefd3530497b08ca878af"
+        },
+        {
+          "rfilename": "LICENSE",
+          "blobId": "25e731c697c4fe4c52ee654cedf7106a827748d2"
+        },
+        {
+          "rfilename": "README.md",
+          "blobId": "7d613b7eebca96021d121f479f64670d130f570e"
+        },
+        {
+          "rfilename": "assets/icons/api.svg",
+          "blobId": "8626acd537902ba4761fd62eec2bfae363197bd2"
+        },
+        {
+          "rfilename": "assets/icons/blog.svg",
+          "blobId": "186f835548622364993de5843a3bd33eb7bb935c"
+        },
+        {
+          "rfilename": "assets/icons/docs.svg",
+          "blobId": "ab29c7f647f30fbf9cfa7c5880fae78963667c00"
+        },
+        {
+          "rfilename": "assets/icons/try.svg",
+          "blobId": "e4c1624c3225c6d3f8b302f52bb0339ddc20fbc2"
+        },
+        {
+          "rfilename": "assets/lfm3-edge-inference.webp",
+          "blobId": "d5253663ae09494833b2e61fd041bc455eb03b82"
+        },
+        {
+          "rfilename": "assets/lfm3-gpu-throughput-b300.png",
+          "blobId": "659e2bf2de26130a2d93ef3f329935683916cc0f"
+        },
+        {
+          "rfilename": "assets/lfm3-post-training-recipe.webp",
+          "blobId": "4d1ba5945031f92b64ba31cc0fca6765fe5dc604"
+        },
+        {
+          "rfilename": "assets/lfm3-pre-training-recipe.webp",
+          "blobId": "c71f9250bca05d41a14ab063ee2b7054c8654cd1"
+        },
+        {
+          "rfilename": "assets/liquid-ai-banner.webp",
+          "blobId": "6215ed705c92655e6dbf40f955abc1169f3c3516"
+        },
+        {
+          "rfilename": "chat_template.jinja",
+          "blobId": "d0747b8b5fc99eaecfe02a04eefcff75eb181334"
+        },
+        {
+          "rfilename": "config.json",
+          "blobId": "99c878848ecd01f7b599148315c84634b5c5c656"
+        },
+        {
+          "rfilename": "configuration_lfm3.py",
+          "blobId": "a3cc0e726e8f4656f8468df5c8445f26e6dc8464"
+        },
+        {
+          "rfilename": "generation_config.json",
+          "blobId": "828e9a1ac7789d8b38af0dfe573ab6362598745b"
+        },
+        {
+          "rfilename": "lfm3_conv.py",
+          "blobId": "a1b67afdb605452f5a99751862863d5460a1fa69"
+        },
+        {
+          "rfilename": "model.safetensors",
+          "blobId": "fe4026d62a6850c14abd481137e151920a37072f"
+        },
+        {
+          "rfilename": "modeling_lfm3.py",
+          "blobId": "0ccffc7ed179c2e3aaa19ab93bba735abb1d124d"
+        },
+        {
+          "rfilename": "special_tokens_map.json",
+          "blobId": "5d871daaacbf26aaa9cb47c2935f30e797ee35a7"
+        },
+        {
+          "rfilename": "tokenizer.json",
+          "blobId": "6378e4e44d17d17b8acfd77923e66aef8c495234"
+        },
+        {
+          "rfilename": "tokenizer_config.json",
+          "blobId": "562b1ed0762f36c964646b8737081ced6af40754"
+        }
+      ]
+    }
+  },
+  "LiquidAI/LFM3-1.7B-ONNX": {
+    "c680759afee1ce8310c90d6c621f4558200dee77": {
+      "sha": "c680759afee1ce8310c90d6c621f4558200dee77",
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "blobId": "cf93f024272e182983351e1348797fc242dcf13d"
+        },
+        {
+          "rfilename": "LICENSE",
+          "blobId": "25e731c697c4fe4c52ee654cedf7106a827748d2"
+        },
+        {
+          "rfilename": "README.md",
+          "blobId": "5b3d318aa65b6202035a30d1e8de9230a68adeb3"
+        },
+        {
+          "rfilename": "chat_template.jinja",
+          "blobId": "d0747b8b5fc99eaecfe02a04eefcff75eb181334"
+        },
+        {
+          "rfilename": "config.json",
+          "blobId": "f2e21096218e68743764ae76d8f3ab56a300eaa5"
+        },
+        {
+          "rfilename": "configuration_lfm3.py",
+          "blobId": "2043e839ad1b9a5173a0d62212940cd9bdf5e102"
+        },
+        {
+          "rfilename": "generation_config.json",
+          "blobId": "db3b1cb8cfd2d03446aa30d41693b2d3c8ce5ec9"
+        },
+        {
+          "rfilename": "onnx/model.onnx",
+          "blobId": "6dc28349a2d0ce658967e53ecdc0df489830074b"
+        },
+        {
+          "rfilename": "onnx/model.onnx_data",
+          "blobId": "2b1da3383beef333eeab3214bcd1f9ec14e847bc"
+        },
+        {
+          "rfilename": "onnx/model.onnx_data_1",
+          "blobId": "c54eca0b7dcc3e85e8018c84b455afd5f9a0bc4a"
+        },
+        {
+          "rfilename": "onnx/model.onnx_data_2",
+          "blobId": "bb4021e9a5f38789113d7530ace6deedc5e76a6e"
+        },
+        {
+          "rfilename": "onnx/model.onnx_data_3",
+          "blobId": "e49277640614e766382da0b52d890da4b4a126ed"
+        },
+        {
+          "rfilename": "onnx/model_fp16.onnx",
+          "blobId": "ce53e6c536d204a9cf658fb64d05f3e82df27dca"
+        },
+        {
+          "rfilename": "onnx/model_fp16.onnx_data",
+          "blobId": "0775980d2cc2c2c3932a6031269e696fc355e3c3"
+        },
+        {
+          "rfilename": "onnx/model_fp16.onnx_data_1",
+          "blobId": "a54fb21b84526a22b99dc1db063f177ffc1992b9"
+        },
+        {
+          "rfilename": "onnx/model_q4.onnx",
+          "blobId": "76495686cfd4756ec347d9658798249eada7534d"
+        },
+        {
+          "rfilename": "onnx/model_q4.onnx_data",
+          "blobId": "56fe43256938b78652dbbbea861cf9420d3b5fe6"
+        },
+        {
+          "rfilename": "onnx/model_q4f16.onnx",
+          "blobId": "379634004688cc7fbbea5289238cb1c370401cf6"
+        },
+        {
+          "rfilename": "onnx/model_q4f16.onnx_data",
+          "blobId": "eba95ca07eb97ebe236f0389cc0d7ccc434220d5"
+        },
+        {
+          "rfilename": "onnx/model_q4f32.onnx",
+          "blobId": "0933b9b873218b4ff39a27d2442cb70b0ba2a6ae"
+        },
+        {
+          "rfilename": "onnx/model_q4f32.onnx_data",
+          "blobId": "9f0e41907b5ff4f2f43187aa5d6d4f14c1216975"
+        },
+        {
+          "rfilename": "onnx/model_q4f32.onnx_data_1",
+          "blobId": "ce3870495845c84a2bee07b17c253c6b8b9f75ac"
+        },
+        {
+          "rfilename": "onnx/model_q8.onnx",
+          "blobId": "bd80e4a2ce3374303565efaee6494cfb6ea0bac1"
+        },
+        {
+          "rfilename": "onnx/model_q8.onnx_data",
+          "blobId": "6f6358d2214532b1cfc0fb67e81c139f30984a36"
+        },
+        {
+          "rfilename": "onnx/model_q8.onnx_data_1",
+          "blobId": "e40010cf31677c1c80baa83b3465d8a95c309289"
+        },
+        {
+          "rfilename": "onnx/model_q8f16.onnx",
+          "blobId": "1d4c5c6afa10b3c437c86c559b12dbf9f5039033"
+        },
+        {
+          "rfilename": "onnx/model_q8f16.onnx_data",
+          "blobId": "fb11e1707a0f7f7df3a3f01a3c2a091ee74116ac"
+        },
+        {
+          "rfilename": "tokenizer.json",
+          "blobId": "e1d790a4dafc1b53d7d72b428b3e2be99c989e1f"
+        },
+        {
+          "rfilename": "tokenizer_config.json",
+          "blobId": "fcba47091d2e196f5ce136f1c2705635b088d385"
+        }
+      ]
+    },
+    "main": {
+      "sha": "44ce599cf0f10ae75fd573cacc3cf716cad080c4",
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "blobId": "cf93f024272e182983351e1348797fc242dcf13d"
+        },
+        {
+          "rfilename": "LICENSE",
+          "blobId": "25e731c697c4fe4c52ee654cedf7106a827748d2"
+        },
+        {
+          "rfilename": "README.md",
+          "blobId": "d63bec1563cf0bd4a577e5bbc2650a0fb6027844"
+        },
+        {
+          "rfilename": "chat_template.jinja",
+          "blobId": "6e0e0c41bc3a7af62c82a4ab7ed4c891d250cad1"
+        },
+        {
+          "rfilename": "config.json",
+          "blobId": "f2e21096218e68743764ae76d8f3ab56a300eaa5"
+        },
+        {
+          "rfilename": "configuration_lfm3.py",
+          "blobId": "a3cc0e726e8f4656f8468df5c8445f26e6dc8464"
+        },
+        {
+          "rfilename": "generation_config.json",
+          "blobId": "db3b1cb8cfd2d03446aa30d41693b2d3c8ce5ec9"
+        },
+        {
+          "rfilename": "onnx/model.onnx",
+          "blobId": "6dc28349a2d0ce658967e53ecdc0df489830074b"
+        },
+        {
+          "rfilename": "onnx/model.onnx_data",
+          "blobId": "2b1da3383beef333eeab3214bcd1f9ec14e847bc"
+        },
+        {
+          "rfilename": "onnx/model.onnx_data_1",
+          "blobId": "c54eca0b7dcc3e85e8018c84b455afd5f9a0bc4a"
+        },
+        {
+          "rfilename": "onnx/model.onnx_data_2",
+          "blobId": "bb4021e9a5f38789113d7530ace6deedc5e76a6e"
+        },
+        {
+          "rfilename": "onnx/model.onnx_data_3",
+          "blobId": "e49277640614e766382da0b52d890da4b4a126ed"
+        },
+        {
+          "rfilename": "onnx/model_fp16.onnx",
+          "blobId": "ce53e6c536d204a9cf658fb64d05f3e82df27dca"
+        },
+        {
+          "rfilename": "onnx/model_fp16.onnx_data",
+          "blobId": "0775980d2cc2c2c3932a6031269e696fc355e3c3"
+        },
+        {
+          "rfilename": "onnx/model_fp16.onnx_data_1",
+          "blobId": "a54fb21b84526a22b99dc1db063f177ffc1992b9"
+        },
+        {
+          "rfilename": "onnx/model_q4.onnx",
+          "blobId": "76495686cfd4756ec347d9658798249eada7534d"
+        },
+        {
+          "rfilename": "onnx/model_q4.onnx_data",
+          "blobId": "56fe43256938b78652dbbbea861cf9420d3b5fe6"
+        },
+        {
+          "rfilename": "onnx/model_q4f16.onnx",
+          "blobId": "379634004688cc7fbbea5289238cb1c370401cf6"
+        },
+        {
+          "rfilename": "onnx/model_q4f16.onnx_data",
+          "blobId": "eba95ca07eb97ebe236f0389cc0d7ccc434220d5"
+        },
+        {
+          "rfilename": "onnx/model_q4f32.onnx",
+          "blobId": "0933b9b873218b4ff39a27d2442cb70b0ba2a6ae"
+        },
+        {
+          "rfilename": "onnx/model_q4f32.onnx_data",
+          "blobId": "9f0e41907b5ff4f2f43187aa5d6d4f14c1216975"
+        },
+        {
+          "rfilename": "onnx/model_q4f32.onnx_data_1",
+          "blobId": "ce3870495845c84a2bee07b17c253c6b8b9f75ac"
+        },
+        {
+          "rfilename": "onnx/model_q8.onnx",
+          "blobId": "bd80e4a2ce3374303565efaee6494cfb6ea0bac1"
+        },
+        {
+          "rfilename": "onnx/model_q8.onnx_data",
+          "blobId": "6f6358d2214532b1cfc0fb67e81c139f30984a36"
+        },
+        {
+          "rfilename": "onnx/model_q8.onnx_data_1",
+          "blobId": "e40010cf31677c1c80baa83b3465d8a95c309289"
+        },
+        {
+          "rfilename": "onnx/model_q8f16.onnx",
+          "blobId": "1d4c5c6afa10b3c437c86c559b12dbf9f5039033"
+        },
+        {
+          "rfilename": "onnx/model_q8f16.onnx_data",
+          "blobId": "fb11e1707a0f7f7df3a3f01a3c2a091ee74116ac"
+        },
+        {
+          "rfilename": "tokenizer.json",
+          "blobId": "e1d790a4dafc1b53d7d72b428b3e2be99c989e1f"
+        },
+        {
+          "rfilename": "tokenizer_config.json",
+          "blobId": "b579fc14a7d879ed6fb8bae08a5b2be36ba6ec34"
+        }
+      ]
+    }
+  }
+}

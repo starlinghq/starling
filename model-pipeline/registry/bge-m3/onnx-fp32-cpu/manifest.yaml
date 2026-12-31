@@ -94,7 +94,7 @@ behavior:
     - "streaming"
     - "training and fine-tuning"
     - "Microsoft.Extensions.AI and ML.NET adapters"
-    - "sparse (lexical) and multi-vector (ColBERT) outputs; dense CLS embeddings only"
+    - "hosted head graphs and hybrid score fusion (the optional projections require local export)"
 
 processing:
   tokenizer:
@@ -148,6 +148,8 @@ capabilities:
   batch_sort_by_length: experimental  # sortByLength, off by default
   asset_verification_offline: experimental
   built_in_profile: experimental  # BertModelProfile.BuiltIn("bge-m3")
+  sparse: experimental  # BgeM3Embedder only, requires the proposed local graphs
+  multi_vector: experimental  # BGE-M3 projection, not the ColBERT v2 model
   gpu: unsupported
 
 compatibility:
@@ -182,6 +184,9 @@ maintenance:
   latest_verified_upstream_revision: "5617a9f61b028005a4858fdac845db406aefb181"
   review_date: 2027-01-23
   known_issues:
+    - >-
+      Sparse and token vectors require separate verified projections (proposed/bge-m3/heads). The candidate policy
+      and dense runtime lock cover the original dense path only. No head tolerances have been adopted.
     - >-
       The references are proposed, not adopted into protected/, and no gate has run; every capability is at most
       experimental.

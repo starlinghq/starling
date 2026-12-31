@@ -1,0 +1,8 @@
+Starlings.Models.E5 Direct 0.6.0
+Starlings.Models.EmbeddingGemma2.Imaging.SkiaSharp Direct 0.6.0
+Starlings.Models.PaddleOcr Direct 0.6.0
+Starlings.Acquisition Transitive 0.6.0
+Starlings.Models.Abstractions Transitive 0.6.0
+Starlings.Models.EmbeddingGemma2 Transitive 0.6.0
+Starlings.Runtime.Onnx Transitive 0.6.0
+Starlings.Tokenizers Transitive 0.3.6

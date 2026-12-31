@@ -1,0 +1,163 @@
+{
+  "status": "development-only",
+  "numeric_policy": "unset",
+  "gates": "not-run",
+  "identity": {
+    "profile.json": "f06614dcbf7d255e46ac6370b482ba67bb84c952c63c010c79557fd5ba634f87",
+    "source.lock.json": "25c58e23356952d7cd46496708d84c30e5998be0fc9be9941db71db3326f9501",
+    "graphs.lock.json": "bd40058ce979358a9b5abbe2e171993a00da0c6cd6edbe512b0c721487a523bb",
+    "cases.jsonl": "a9a7bbc2298d01e7d9dc6a33babf063c7de01e27a5274f6621c389d0db6a992d"
+  },
+  "capture_sha256": {
+    "reference": "e8b2ed84fa39b1d14a2383f658e191bbee9ad14f949cfe30c7d0b7f941baecf5",
+    "python-onnx": "2f2e1220ddcbd6b6a02e55bba334e7069ad20a98304e3306df8463a8dc1f37ce",
+    "dotnet-ids": "7ee8291f0d08510d662216a22fb60e6b0a739d072ae0073dee9e1b6099c6e37f",
+    "dotnet-text": "31d8b6d7b7f725b4cb4e186e0e73d48030c3b3ec8f80474dc0f5a7a2bb25c172"
+  },
+  "environments": {
+    "reference": {
+      "python": "3.12.16",
+      "os": "Linux",
+      "arch": "x86_64",
+      "threads": 2,
+      "device": "cpu",
+      "numpy": "2.4.6",
+      "tokenizers": "0.23.2",
+      "torch": "2.14.1+cpu",
+      "transformers": "5.18.0"
+    },
+    "python-onnx": {
+      "python": "3.12.16",
+      "os": "Linux",
+      "arch": "x86_64",
+      "threads": 2,
+      "device": "cpu",
+      "numpy": "2.4.6",
+      "tokenizers": "0.23.2",
+      "onnxruntime": "1.30.0"
+    },
+    "dotnet-ids": {
+      "dotnet": ".NET 10.0.0",
+      "onnxruntime": "1.30.0",
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "arch": "X64",
+      "provider": "CPUExecutionProvider",
+      "threads": 2,
+      "max_batch_size": 3,
+      "sorted": true
+    },
+    "dotnet-text": {
+      "dotnet": ".NET 10.0.0",
+      "onnxruntime": "1.30.0",
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "arch": "X64",
+      "provider": "CPUExecutionProvider",
+      "threads": 2,
+      "max_batch_size": 3,
+      "sorted": true
+    }
+  },
+  "cases": 8,
+  "comparisons": {
+    "reference vs python-onnx": {
+      "vectors": {
+        "elements": 71680,
+        "max_abs": 9.201467037200928e-07,
+        "mean_abs": 5.915859781729133e-08,
+        "p95_abs": 1.8440186977386475e-07
+      },
+      "sparse": {
+        "elements": 46,
+        "max_abs": 7.450580596923828e-07,
+        "mean_abs": 1.0532043550325476e-07,
+        "p95_abs": 2.2351741790771484e-07
+      },
+      "maxsim": {
+        "elements": 8,
+        "max_abs": 1.9073486328125e-06,
+        "mean_abs": 6.854534149169922e-07,
+        "p95_abs": 1.573562622070312e-06
+      }
+    },
+    "reference vs dotnet-ids": {
+      "vectors": {
+        "elements": 71680,
+        "max_abs": 9.220093488693237e-07,
+        "mean_abs": 5.915553523852931e-08,
+        "p95_abs": 1.8440186977386475e-07
+      },
+      "sparse": {
+        "elements": 46,
+        "max_abs": 7.450580596923828e-07,
+        "mean_abs": 1.0532043550325476e-07,
+        "p95_abs": 2.2351741790771484e-07
+      },
+      "maxsim": {
+        "elements": 8,
+        "max_abs": 2.86102294921875e-06,
+        "mean_abs": 1.1324882507324219e-06,
+        "p95_abs": 2.360343933105468e-06
+      }
+    },
+    "reference vs dotnet-text": {
+      "vectors": {
+        "elements": 71680,
+        "max_abs": 9.220093488693237e-07,
+        "mean_abs": 5.915553523852931e-08,
+        "p95_abs": 1.8440186977386475e-07
+      },
+      "sparse": {
+        "elements": 46,
+        "max_abs": 7.450580596923828e-07,
+        "mean_abs": 1.0532043550325476e-07,
+        "p95_abs": 2.2351741790771484e-07
+      },
+      "maxsim": {
+        "elements": 8,
+        "max_abs": 2.86102294921875e-06,
+        "mean_abs": 1.1324882507324219e-06,
+        "p95_abs": 2.360343933105468e-06
+      }
+    },
+    "python-onnx vs dotnet-ids": {
+      "vectors": {
+        "elements": 71680,
+        "max_abs": 1.4901161193847656e-08,
+        "mean_abs": 5.075070522561223e-10,
+        "p95_abs": 3.725290298461914e-09
+      },
+      "sparse": {
+        "elements": 46,
+        "max_abs": 0.0,
+        "mean_abs": 0.0,
+        "p95_abs": 0.0
+      },
+      "maxsim": {
+        "elements": 8,
+        "max_abs": 9.5367431640625e-07,
+        "mean_abs": 4.470348358154297e-07,
+        "p95_abs": 9.5367431640625e-07
+      }
+    },
+    "python-onnx vs dotnet-text": {
+      "vectors": {
+        "elements": 71680,
+        "max_abs": 1.4901161193847656e-08,
+        "mean_abs": 5.075070522561223e-10,
+        "p95_abs": 3.725290298461914e-09
+      },
+      "sparse": {
+        "elements": 46,
+        "max_abs": 0.0,
+        "mean_abs": 0.0,
+        "p95_abs": 0.0
+      },
+      "maxsim": {
+        "elements": 8,
+        "max_abs": 9.5367431640625e-07,
+        "mean_abs": 4.470348358154297e-07,
+        "p95_abs": 9.5367431640625e-07
+      }
+    }
+  }
+}

@@ -113,6 +113,8 @@ internal static class GeneratedProfileCapabilities
                     ["batch_sort_by_length"] = Status.Experimental,
                     ["asset_verification_offline"] = Status.Experimental,
                     ["built_in_profile"] = Status.Experimental,
+                    ["sparse"] = Status.Experimental,
+                    ["multi_vector"] = Status.Experimental,
                     ["gpu"] = Status.Unsupported,
                 },
             },

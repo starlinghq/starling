@@ -190,13 +190,18 @@ read access. The fetch script pins the revision and verifies the checksum
 manifest and all 64 files it lists. For a qualification run, use a fresh
 download directory and set the fixture path after verification succeeds.
 
-```sh
-BUNDLE=$(mktemp -d)
-tools/ci/fetch-eg2-video-fixtures.sh "$BUNDLE" && export STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES="$BUNDLE"
-tools/ci/eg2-test-inputs.sh "$TEST_INPUTS"
-source "$TEST_INPUTS/env"
-dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg.Tests -c Release
-dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg9.Tests -c Release
+Run the following as one Bash block from the repository root. Set `TEST_INPUTS`
+to the test input directory first. Each step runs only if the preceding step succeeds.
+
+```bash
+unset STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES &&
+BUNDLE=$(mktemp -d) &&
+tools/ci/fetch-eg2-video-fixtures.sh "$BUNDLE" &&
+export STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES="$BUNDLE" &&
+tools/ci/eg2-test-inputs.sh "$TEST_INPUTS" &&
+source "$TEST_INPUTS/env" &&
+dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg.Tests -c Release &&
+dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Video.FFmpeg9.Tests -c Release &&
 dotnet test --project ai-dotnet/tests/Starlings.Models.EmbeddingGemma2.Tests -c Release
 ```
 
@@ -258,6 +263,20 @@ python3 -I tools/measure-eg2-cuda-frame-calls.py --out <dir> [--gpu 1] [--frames
 Not run by a workflow.
 
 ## Release drills
+
+### `release-drill-rc.sh`
+
+After the Linux drill below, run its 0.6.0 consumer extension from the same checkout. Supply the original
+packed commit for reused archives. Use a new output directory outside the checkout. Keep the logs, SHA256SUMS,
+source.txt and packages.lock.json with the candidate. The full cache, models and binaries are local only.
+The consumer checks the invoice against the existing OCR corpus and PaddleOcrTests, then exercises the E5
+README query. PaddleOCR remains Experimental. Public mode is for the tagged release after publication.
+
+```sh
+tools/release-drill-rc.sh artifacts/release-drill-ai HEAD "$RESULTS/candidate"
+# After publication only
+tools/release-drill-rc.sh public ai-v0.6.0 "$RESULTS/published"
+```
 
 ### `release-drill-ai.sh`
 
