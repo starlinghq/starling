@@ -1,0 +1,3 @@
+0.680  passage: The Eiffel Tower is in Paris.
+0.807  passage: Der Rhein fließt durch Köln.
+0.688  passage: 富士山は日本一高い山です。

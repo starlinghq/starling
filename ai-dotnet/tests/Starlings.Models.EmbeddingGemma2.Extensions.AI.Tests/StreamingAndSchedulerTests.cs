@@ -62,6 +62,22 @@ public sealed class StreamingAndSchedulerTests : IDisposable
     }
 
     [Fact]
+    public async Task AFullBatchRunsBeforeReadingTheNextInput()
+    {
+        using var generator = new EmbeddingGemma2EmbeddingGenerator(new EmbeddingGemma2TextEmbedder(_tokenizer, _encoder));
+        var expected = await generator.GenerateAsync(["a", "b"], cancellationToken: Ct);
+        // Reading the third input throws; both rows of the full batch must already have been yielded.
+        var source = Source(["a", "b", null!]);
+        await using var iterator = generator.EmbedStreamAsync(source, cancellationToken: Ct).GetAsyncEnumerator(Ct);
+
+        foreach (var embedding in expected)
+        {
+            Assert.True(await iterator.MoveNextAsync());
+            Assert.Equal(embedding.Vector.ToArray(), iterator.Current.Vector.ToArray());
+        }
+    }
+
+    [Fact]
     public async Task AnInputAboveTheLimitFailsTheStreamWithItsPosition()
     {
         using var generator = new EmbeddingGemma2EmbeddingGenerator(new EmbeddingGemma2TextEmbedder(_tokenizer, _encoder));

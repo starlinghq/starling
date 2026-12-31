@@ -292,6 +292,38 @@ def fake_embeddinggemma2_multimodal() -> bytes:
     return finish(helper.make_graph(nodes, "fake_embeddinggemma2_multimodal", inputs, outputs))
 
 
+def fake_lfm3() -> bytes:
+    """LFM3's full step signature, zero logits and identity caches; no checkpoint weights."""
+    inputs = [
+        helper.make_tensor_value_info("input_ids", TensorProto.INT64, [1, "sequence"]),
+        helper.make_tensor_value_info("attention_mask", TensorProto.INT64, [1, "total"]),
+        helper.make_tensor_value_info("position_ids", TensorProto.INT64, [1, "sequence"]),
+        helper.make_tensor_value_info("logits_to_keep", TensorProto.INT64, [1]),
+    ]
+    outputs = [helper.make_tensor_value_info("logits", TensorProto.FLOAT, [1, 1, 128000])]
+    nodes = [
+        helper.make_node(
+            "Constant", [], ["logits_shape"], value=helper.make_tensor("shape", TensorProto.INT64, [3], [1, 1, 128000])
+        ),
+        helper.make_node("ConstantOfShape", ["logits_shape"], ["logits"]),
+    ]
+    # The checkpoint has convolution caches at layers 0, 1 and every odd layer; attention everywhere else.
+    for layer in range(24):
+        caches = (
+            [(f"past_conv.{layer}", f"present_conv.{layer}", [1, 2048, 7])]
+            if layer == 0 or layer % 2 == 1
+            else [
+                (f"past_key_values.{layer}.{part}", f"present.{layer}.{part}", [1, 4, "past", 128])
+                for part in ("key", "value")
+            ]
+        )
+        for source, target, shape in caches:
+            inputs.append(helper.make_tensor_value_info(source, TensorProto.FLOAT, shape))
+            outputs.append(helper.make_tensor_value_info(target, TensorProto.FLOAT, shape))
+            nodes.append(helper.make_node("Identity", [source], [target]))
+    return finish(helper.make_graph(nodes, "fake_lfm3", inputs, outputs))
+
+
 def emit(doc: str, name: str, data: bytes) -> str:
     b64 = base64.b64encode(data).decode("ascii")
     return (
@@ -302,6 +334,7 @@ def emit(doc: str, name: str, data: bytes) -> str:
 
 
 parts = [
+    emit("LFM3 step signature; zero logits, identity convolution and attention caches.", "FakeLfm3", fake_lfm3()),
     emit("z = x + y, float [batch, 4].", "Add", add_model()),
     emit(
         "Derived-intervention shape of Add: z = (x + y) - intervention_strength * (x + y); intervention_strength float [1].",

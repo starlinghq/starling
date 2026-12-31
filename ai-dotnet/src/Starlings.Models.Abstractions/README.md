@@ -141,6 +141,24 @@ foreach (var r in best)
 
 The helpers are API only: their maturity is the reranker profile's (every reranker profile is Experimental; see the `Starlings.Models.Bert` README). For a complete program, see the [`E5RerankSearch` sample](https://github.com/starlinghq/starling/tree/main/ai-dotnet/samples/E5RerankSearch).
 
+## Multi-vector retrieval (experimental)
+
+`IMultiVectorEmbedder` keeps query and document encoding separate for late-interaction models: they can use different markers, query augmentation or document token filtering. Each text produces a `MultiVectorEmbedding`, a contiguous row-major matrix with `Dimension`, `TokenCount`, `Values` and `GetVector(index)`. Its constructor copies the input and rejects incomplete rows and non-finite values. Token counts from the encoder describe input tokens after truncation, before query augmentation or output filtering; they can differ from the matrix's retained vector count.
+
+`MaxSim.Score(query, document)` sums each query vector's best dot product with any document vector. Every retained query vector contributes, including any augmentation vectors the encoder kept. The scorer uses scalar float32 accumulation in dimension order, then query-token order. It does not normalize or filter vectors. Dimensions must match, and both matrices must come from the same model and profile. Empty queries score zero; a nonempty query against an empty document scores negative infinity. Overflow throws `ArithmeticException`. The batch overload returns scores in document order. Both accept cancellation tokens.
+
+```csharp
+using Starlings.Models;
+
+var query = new MultiVectorEmbedding(2, [1, 0, 0, 1]);
+var document = new MultiVectorEmbedding(2, [1, 0, 0, 1, -1, -1]);
+float score = MaxSim.Score(query, document); // 2: one best match for each query vector
+```
+
+`new MultiVectorReranker(embedder)` adapts an `IMultiVectorEmbedder` to `IReranker`, so it works with `Reranking.Rerank` and `RerankAsync`. It encodes the query once, embeds the document batch and scores the matrices. The caller retains ownership of the embedder. Concurrent use requires an embedder that supports it.
+
+These are shared building blocks for ColBERT (#113) and bge-m3's multi-vector head (#282). No shipped model implements this interface yet; existing dense embeddings and their capability records retain their current contract. Model processing, exports, parity evidence and admission are separate work. Indexing and approximate search belong to the vector store.
+
 ## Migrating from the per-package types
 
 The per-package status enums (`Starlings.Models.E5.CapabilityStatus`, `EmbeddingGemma2CapabilityStatus`, `Gliner2CapabilityStatus`), the tables typed with them (`XCapabilities.All`, `XCapabilities.Profiles`) and `EmbeddingGemma2InputTooLongException.MaximumTokens` are marked `[Obsolete]` and are removed in the next minor version. Use `Starlings.Models.CapabilityStatus`, `XCapabilities.Statuses`, `XCapabilities.ProfileCapabilities[profile].Capabilities` and `MaxTokens`. The enum values have the same names and order, so a cast keeps the meaning. A file that imports both `Starlings.Models` and `Starlings.Models.E5` sees two types named `CapabilityStatus` until the obsolete one is removed; qualify it or use an alias (`using Status = Starlings.Models.CapabilityStatus;`).

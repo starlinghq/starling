@@ -91,7 +91,7 @@ internal static class EmbeddingGeneratorCore
             index++;
             int rowLength = length(input);
             int newWidth = Math.Max(width, rowLength);
-            if (batch.Count > 0 && (batch.Count >= maxRows || (maxCells is { } budget && (long)(batch.Count + 1) * newWidth > budget)))
+            if (batch.Count > 0 && maxCells is { } budget && (long)(batch.Count + 1) * newWidth > budget)
             {
                 foreach (var embedding in await EmbedGroupAsync(batch, embed, output, modelId, scheduler, cancellationToken).ConfigureAwait(false))
                 {
@@ -104,6 +104,17 @@ internal static class EmbeddingGeneratorCore
 
             batch.Add(input);
             width = newWidth;
+            // Once no additional row can fit, dispatch without pulling another value from a possibly live source.
+            if (batch.Count >= maxRows || (maxCells is { } limit && (long)(batch.Count + 1) * width > limit))
+            {
+                foreach (var embedding in await EmbedGroupAsync(batch, embed, output, modelId, scheduler, cancellationToken).ConfigureAwait(false))
+                {
+                    yield return embedding;
+                }
+
+                batch.Clear();
+                width = 0;
+            }
         }
 
         if (batch.Count > 0)

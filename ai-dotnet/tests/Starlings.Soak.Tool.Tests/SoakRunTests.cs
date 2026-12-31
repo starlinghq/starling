@@ -47,6 +47,18 @@ public sealed class SoakRunTests : IDisposable
         Assert.Equal(0, (int)raw["wrong_output_count"]!);
         Assert.Equal(0, (int)raw["error_count"]!);
         Assert.True((int)raw["cancellation"]!["deadline_requests_cancelled"]! > 0);
+        Assert.Equal(DeadlineSchedule.Version, (string?)raw["options"]!["deadline_schedule"]);
+        var trace = raw["cancellation"]!["request_trace"]!.AsArray();
+        Assert.Equal(raw["cycles"]!.AsArray().Sum(c => (int)c!["deadline_requests"]!), trace.Count);
+        foreach (var request in trace)
+        {
+            int cycle = (int)request!["cycle"]!;
+            int index = (int)request["request"]!;
+            Assert.Equal(4, index % 5);
+            Assert.Equal(DeadlineSchedule.Create(options.Seed, cycle, 20, 5, 150)[index], (int)request["delay_ms"]!);
+            Assert.Equal("cancelled", (string?)request["outcome"]);
+        }
+
         Assert.Contains("Short development run", File.ReadAllText(Path.ChangeExtension(json, ".md")), StringComparison.Ordinal);
 
         Assert.Equal(0, Reanalysis.Run([json]));
@@ -74,10 +86,67 @@ public sealed class SoakRunTests : IDisposable
         Assert.Contains("Keep loaded (diagnostic)", File.ReadAllText(Path.ChangeExtension(json, ".md")), StringComparison.Ordinal);
     }
 
-    private sealed class FakeWorkload : SoakWorkload
+    [Fact]
+    public void WrongOutputVectorsSurviveCheckpointsAndReanalysis()
+    {
+        var options = new SoakOptions
+        {
+            Duration = TimeSpan.FromSeconds(4),
+            Out = _dir,
+            CheckpointInterval = TimeSpan.FromMilliseconds(20),
+            SampleInterval = TimeSpan.FromMilliseconds(200),
+            RequestsPerCycle = 20,
+            DeadlineEvery = 0,
+        };
+
+        Assert.Equal(1, new SoakRunner(new FakeWorkload(mismatches: true), options).Run());
+        string json = Assert.Single(Directory.GetFiles(_dir, "fake-*.json"));
+        var raw = JsonNode.Parse(File.ReadAllText(json))!;
+        Assert.True((int)raw["wrong_output_count"]! >= SoakMismatchCapture.Limit);
+        Assert.Equal(0, (int)raw["error_count"]!);
+        var details = raw["wrong_output_details"]!.AsArray();
+        Assert.Equal(SoakMismatchCapture.Limit, details.Count);
+        foreach (var detail in details)
+        {
+            float actual = detail!["actual"]!["values"]![0]!.GetValue<float>();
+            float reference = detail["reference"]!["values"]![0]!.GetValue<float>();
+            Assert.Equal(reference + 1, actual);
+        }
+
+        string captured = details.ToJsonString();
+        Assert.Equal(1, Reanalysis.Run([json]));
+        Assert.Equal(captured, JsonNode.Parse(File.ReadAllText(json))!["wrong_output_details"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void DeadlineTraceIsBoundedWhileEveryCompletedRequestIsCounted()
+    {
+        var options = new SoakOptions
+        {
+            Duration = TimeSpan.FromSeconds(4),
+            Out = _dir,
+            RequestsPerCycle = 1200,
+            DeadlineEvery = 2,
+            SampleInterval = TimeSpan.FromMilliseconds(200),
+        };
+
+        Assert.Equal(0, new SoakRunner(new FakeWorkload(fastDeadlines: true), options).Run());
+        string json = Assert.Single(Directory.GetFiles(_dir, "fake-*.json"));
+        var raw = JsonNode.Parse(File.ReadAllText(json))!;
+        var cancellation = raw["cancellation"]!;
+        int limit = (int)cancellation["request_trace_limit"]!;
+        Assert.Equal(limit, cancellation["request_trace"]!.AsArray().Count);
+        Assert.True((bool)cancellation["request_trace_truncated"]!);
+        Assert.Equal(raw["cycles"]!.AsArray().Sum(c => (int)c!["deadline_requests"]!), (int)cancellation["deadline_requests_completed_before_deadline"]!);
+        Assert.All(cancellation["request_trace"]!.AsArray(), r => Assert.Equal("completed", (string?)r!["outcome"]));
+    }
+
+    private sealed class FakeWorkload(bool mismatches = false, bool fastDeadlines = false) : SoakWorkload
     {
         public int Loads;
         public int Disposals;
+        public bool Mismatches { get; } = mismatches;
+        public bool FastDeadlines { get; } = fastDeadlines;
 
         public override string Name => "fake";
 
@@ -98,17 +167,24 @@ public sealed class SoakRunTests : IDisposable
         private sealed class Instance(FakeWorkload owner) : ISoakInstance
         {
             private int _disposed;
+            private int _runs;
 
             public IReadOnlyList<string> SessionProviders => ["fake"];
 
             public SoakResult Run(int input, CancellationToken cancellationToken)
             {
                 ObjectDisposedException.ThrowIf(_disposed != 0, this);
-                return new SoakResult($"input {input}", [input, input * 0.5f]);
+                bool wrong = owner.Mismatches && Interlocked.Increment(ref _runs) > SoakWorkload.InputCount;
+                return new SoakResult($"input {input}", [input + (wrong ? 1 : 0), input * 0.5f]);
             }
 
             public void RunLong(CancellationToken cancellationToken)
             {
+                if (owner.FastDeadlines)
+                {
+                    return;
+                }
+
                 // Far longer than the longest deadline (150 ms), so a starved timer thread on a loaded runner still cancels
                 // the request instead of letting it complete before the deadline (#143).
                 cancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));

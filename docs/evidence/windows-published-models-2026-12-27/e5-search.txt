@@ -1,0 +1,11 @@
+packages: Starlings.Models.E5 0.5.0, Starlings.Tokenizers 0.3.4, Starlings.Models.E5.Extensions.AI 0.5.0
+onnxruntime: native 1.30.0, managed 1.30.0, session providers CPUExecutionProvider
+query: how much protein should a female eat
+  top: protein (0.9252); next: bread (0.7764)
+query: Warum rostet Eisen?
+  top: rust (0.9142); next: bread (0.7373)
+query: 日本の首都はどこですか
+  top: tokyo (0.8890); next: summit (0.7167)
+query: highest mountain in the world
+  top: summit (0.8816); next: tokyo (0.7594)
+extensions.ai: starlings.onnxruntime intfloat/multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3 dims 384; 9 embeddings, 176 tokens, max abs difference from the typed API 0

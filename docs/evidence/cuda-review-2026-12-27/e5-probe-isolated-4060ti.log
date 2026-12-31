@@ -1,0 +1,78 @@
+Running tests from /home/mark/Projects/starling/ai-dotnet/tests/Starlings.Models.E5.Tests.Cuda/bin/Release/net10.0/Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)
+skipped Starlings.Models.E5.Tests.Cuda.CudaUnavailableTests.MissingCudaProviderLibraryFailsClearly (0ms)
+  Set STARLING_EXPECT_CUDA_UNAVAILABLE=1 in an environment where the CUDA provider cannot load.
+  from /home/mark/Projects/starling/ai-dotnet/tests/Starlings.Models.E5.Tests.Cuda/bin/Release/net10.0/Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)
+[+1/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(2s)
+
+[+2/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(5s)
+
+[+2/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(8s)
+
+[+2/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(11s)
+
+[+3/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(14s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(17s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(20s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(23s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(26s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(29s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(32s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(35s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(38s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(41s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(44s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(47s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(50s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(53s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(56s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(59s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 02s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 05s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 08s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 11s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 14s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 17s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 20s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 23s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 26s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 29s)
+
+[+5/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 32s)
+
+[+8/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 35s)
+
+[+10/x0/?1] Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64)(1m 38s)
+
+/home/mark/Projects/starling/ai-dotnet/tests/Starlings.Models.E5.Tests.Cuda/bin/Release/net10.0/Starlings.Models.E5.Tests.Cuda.dll (net10.0|x64) passed (1m 39s 841ms)
+
+Test run summary: Passed!
+  total: 11
+  failed: 0
+  succeeded: 10
+  skipped: 1
+  duration: 1m 40s 233ms

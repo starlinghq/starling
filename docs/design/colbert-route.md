@@ -38,6 +38,12 @@ Option C, with a new route `colbert-onnx-cpu-v1` and a library `Starlings.Models
 
 Parity is per token vector (after projection and normalization) and per MaxSim score, on a corpus with punctuation-heavy documents, queries shorter and longer than 32 tokens, and documents beyond 180 tokens. Thresholds are maintainer-owned.
 
+## Implementation progress (2026-12-27)
+
+The shared API groundwork of option C is implemented as Experimental in `Starlings.Models.Abstractions`: `IMultiVectorEmbedder`, `MultiVectorEmbedding`, `MaxSim` and `MultiVectorReranker`. Query and document encoding stay separate. Input-token counts and retained-vector counts are distinct, so query augmentation and document filtering can be represented without hiding either transformation. The scalar scorer has hand-computed checks for asymmetric scoring, negative similarities, empty matrices, cancellation and overflow; the adapter is checked through the existing retrieval helpers.
+
+This completes the API/scorer part of checklist item 2 and gives #282 the same token-matrix output shape. No model implements the interface yet. The ColBERT source pin, marker/padding verification, export, model processing, evaluator, profile and admission remain open. No model capability status or bound changes with these API types.
+
 ## Checklist (one PR each)
 
 1. Maintainer decision on the API shape (option C) and the route name. Pin `colbert-ir/colbertv2.0` and the colbert-ai source commit used as the behavior reference by full commit SHA; verify the marker ids, mask padding and skiplist against that source and update this note.

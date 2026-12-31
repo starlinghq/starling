@@ -37,6 +37,7 @@ public sealed class E5CudaFixture() : E5ModelFixture(
 /// Profile <c>multilingual-e5-small/onnx-fp32-cuda</c> (<c>use_tf32=0</c>): the real model on the CUDA execution
 /// provider against the protected embeddings, using the fixture ids and the CUDA profile's binding tolerances.
 /// </summary>
+[Collection(E5CudaDeviceGroup.Name)]
 public class CudaParityTests(E5CudaFixture fixture, ITestOutputHelper output) : IClassFixture<E5CudaFixture>
 {
     private static readonly E5Tolerances Tolerances = E5Tolerances.Load(E5TestAssets.CudaFixtureDirectory);
