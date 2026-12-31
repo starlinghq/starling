@@ -7,6 +7,7 @@ Shared helpers live in `src/model_pipeline/fixtures.py` (pure Python, tested in 
 | Path | Upstream | Environment | Output |
 | --- | --- | --- | --- |
 | `corpus/tokenizer-corpus-v1.jsonl` | none: proposed conformance cases (plan 6.2) | | input to every runner |
+| [`bert/bge_m3/`](../proposed/bge-m3/heads/PROPOSED.md) | BAAI/bge-m3 at `5617a9f6`, local CPU weights only | `bert/bge_m3/requirements.txt` extends the encoder lock with ONNX | Experimental projection exports and four-path development comparison (#282) |
 | `encoder/run_e5.py` | `intfloat/multilingual-e5-small` | `encoder/requirements.txt` (torch 2.14.1 CPU, transformers 5.18.0, sentence-transformers 6.1.0, tokenizers 0.23.2, onnxruntime 1.30.0) | `protected/multilingual-e5-small/onnx-fp32-cpu/` |
 | `encoder/run_e5_cuda.py` | `intfloat/multilingual-e5-small` | `encoder/requirements-cuda.txt` (torch 2.14.1 CUDA 13.0, onnxruntime-gpu 1.30.0 with CUDA 13 and cuDNN 9 wheels; Linux x64, NVIDIA) | `protected/multilingual-e5-small/onnx-fp32-cuda/` (parity, placement, environment; no goldens) |
 | `encoder/stage_e5_export.py` | same | `encoder/requirements.txt` | stage 2 (`export`) results for `model-pipeline evaluate`: Python ONNX Runtime CPU embeddings and hidden states, PyTorch hidden states on the same ids (P-007) |

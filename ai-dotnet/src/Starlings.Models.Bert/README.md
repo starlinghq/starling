@@ -173,6 +173,38 @@ weights `onnx/model.onnx_data` when the profile pins them (bge-m3 and bge-rerank
 and `tokenizer.json`; `profile.SourceLock` is the full upstream file list used by reference jobs. `Create` verifies the
 directory by size and SHA-256 (`ModelAssetStore.VerifyDirectory`) and never downloads.
 
+## Optional BGE-M3 retrieval heads (Experimental, source build)
+
+The ordinary `BertTextEmbedder` and its three-file BGE-M3 runtime snapshot still return dense CLS/L2
+embeddings. To use the additional heads, [export both small graphs locally](https://github.com/starlinghq/starling/blob/main/model-pipeline/proposed/bge-m3/heads/PROPOSED.md)
+and open the same snapshot with the separate graph directory. The assembly pins the graph hashes.
+No .pt file is needed at runtime.
+
+```csharp
+using Starlings.Models;
+using Starlings.Models.Bert;
+
+using var m3 = BgeM3Embedder.Create(snapshot, headsDirectory);
+string[] documents = ["Salmon swim upstream.", "A field guide to birds."];
+var counts = new int[documents.Length];
+var lexical = m3.EmbedSparse(documents, counts);
+IMultiVectorEmbedder tokens = m3;
+var query = tokens.EmbedQueries(["Where do salmon spawn?"], new int[1])[0];
+var matrices = tokens.EmbedDocuments(documents, counts);
+float[] scores = MaxSim.Score(query, matrices);
+```
+
+`EmbedSparse` returns a read-only map of token ids to positive maximum weights for each text.
+CLS, PAD, EOS and UNK are excluded. The matrix keeps visible positions after the first, including
+EOS, in order. Each vector has 1024 components and is L2-normalized. Counts include both special
+tokens after truncation. Queries and documents use identical processing and limits (8192).
+`MultiVectorReranker(m3)` uses the same summed MaxSim score. There is no implicit score fusion.
+
+Each call runs the backbone once per chunk and only the requested projection. Requesting both
+outputs in separate calls repeats backbone inference. The default chunk holds at most eight rows.
+Use `maxBatchTokens` and `sortByLength` to control padding. For pre-tokenized inputs use
+`EmbedSparseTokens` or `EmbedTokens` with segment ids all zero.
+
 ## API
 
 - `BertModelProfile`: `BuiltIn(name)`, `BuiltInIds`, `Load(path)`, `Parse(json)`, `Id`, `Task` (`BertTask.Embeddings` or `BertTask.Reranking`),

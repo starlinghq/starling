@@ -42,12 +42,12 @@ Parity is per token vector (after projection and normalization) and per MaxSim s
 
 The shared API groundwork of option C is implemented as Experimental in `Starlings.Models.Abstractions`: `IMultiVectorEmbedder`, `MultiVectorEmbedding`, `MaxSim` and `MultiVectorReranker`. Query and document encoding stay separate. Input-token counts and retained-vector counts are distinct, so query augmentation and document filtering can be represented without hiding either transformation. The scalar scorer has hand-computed checks for asymmetric scoring, negative similarities, empty matrices, cancellation and overflow; the adapter is checked through the existing retrieval helpers.
 
-This completes the API/scorer part of checklist item 2 and gives #282 the same token-matrix output shape. No model implements the interface yet. The ColBERT source pin, marker/padding verification, export, model processing, evaluator, profile and admission remain open. No model capability status or bound changes with these API types.
+This completes the API/scorer part of checklist item 2 and gives #282 the same token-matrix output shape. The Experimental BGE-M3 adapter in Starlings.Models.Bert now implements the interface with BGE-M3's own token rules. The ColBERT source pin, marker/padding verification, export, model processing, evaluator, profile and admission remain open. No model capability status or bound changes with these API types.
 
 ## Checklist (one PR each)
 
 1. Maintainer decision on the API shape (option C) and the route name. Pin `colbert-ir/colbertv2.0` and the colbert-ai source commit used as the behavior reference by full commit SHA; verify the marker ids, mask padding and skiplist against that source and update this note.
-2. `Starlings.Models.Abstractions`: `IMultiVectorEmbedder`, `MultiVectorEmbedding`, the MaxSim scorer with unit tests (hand-computed scores, empty and single-token edge cases), capability keys. No model yet.
+2. `Starlings.Models.Abstractions`: `IMultiVectorEmbedder`, `MultiVectorEmbedding`, the MaxSim scorer with unit tests (hand-computed scores, empty and single-token edge cases), capability keys. ColBERT v2 implementation follows separately.
 3. `model-pipeline`: reference runner (built-in `BertModel` plus projection, in-repo code), ONNX export of backbone plus projection, and a check of the upstream `model.onnx` against it; a token-level parity evaluator; corpus with its source recorded.
 4. `Starlings.Models.ColBert`: asset lock, query and document preprocessing over `bert-wordpiece-uncased`, encoding, `IMultiVectorEmbedder` and the `IReranker` adapter, capability statuses.
 5. The `colbert-onnx-cpu-v1` plugin, candidate profile and recipe; onboarding run on CPU, evidence under `docs/evidence/`, profile Experimental. The maintainer adds tolerances and the registry manifest.

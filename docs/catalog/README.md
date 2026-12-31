@@ -152,6 +152,8 @@ One table per family, one column per profile. Rows are every capability any prof
 | batch_token_budget | experimental |
 | built_in_profile | experimental |
 | gpu | unsupported |
+| multi_vector | experimental |
+| sparse | experimental |
 | text | experimental |
 
 ### bge-reranker-v2-m3
@@ -689,6 +691,7 @@ Informational (docs/kickoff.md, "Capability record fields"). Each value follows 
 
 - `all-minilm-l6-v2/onnx-fp32-cpu`: The references are proposed, not adopted into protected/, and no gate has run; every capability is at most experimental.
 - `bge-base-en-v1.5/onnx-fp32-cpu`: The references are proposed, not adopted into protected/, and no gate has run; every capability is at most experimental.
+- `bge-m3/onnx-fp32-cpu`: Sparse and token vectors require separate verified projections (proposed/bge-m3/heads). The candidate policy and dense runtime lock cover the original dense path only. No head tolerances have been adopted.
 - `bge-m3/onnx-fp32-cpu`: The references are proposed, not adopted into protected/, and no gate has run; every capability is at most experimental.
 - `bge-reranker-v2-m3/onnx-fp32-cpu`: The references are proposed, not adopted into protected/, and no gate has run; every capability is at most experimental.
 - `bge-reranker-v2-m3/onnx-fp32-cpu`: Scores are raw logits, not calibrated probabilities.

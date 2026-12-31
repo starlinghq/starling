@@ -20,6 +20,7 @@
       package cannot drift from model-pipeline/candidates/. One item per repository BertModelProfile.Parse accepts.
     -->
     <EmbeddedResource Include="../../../model-pipeline/candidates/bge-base/profile.json" Link="Profiles/bge-base.json" LogicalName="Starlings.Models.Bert.Profiles.bge-base.json" />
+    <EmbeddedResource Include="../../../model-pipeline/proposed/bge-m3/heads/graphs.lock.json" LogicalName="Starlings.Models.Bert.BgeM3Heads.json" />
     <EmbeddedResource Include="../../../model-pipeline/candidates/bge-m3/profile.json" Link="Profiles/bge-m3.json" LogicalName="Starlings.Models.Bert.Profiles.bge-m3.json" />
     <EmbeddedResource Include="../../../model-pipeline/candidates/bge-reranker-v2-m3/profile.json" Link="Profiles/bge-reranker-v2-m3.json" LogicalName="Starlings.Models.Bert.Profiles.bge-reranker-v2-m3.json" />
     <EmbeddedResource Include="../../../model-pipeline/candidates/bge-small/profile.json" Link="Profiles/bge-small.json" LogicalName="Starlings.Models.Bert.Profiles.bge-small.json" />
