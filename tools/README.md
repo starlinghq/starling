@@ -195,6 +195,21 @@ EmbeddingGemma 2 image assets. Run the CUDA test project with
 collect TRX reports with `-- --report-xunit-trx` and check the decoder,
 preprocessing, sampling and parity results for fixture-related skips.
 
+For the pinned video suite, use the verified bundle from above and a new results directory per provider.
+The helper verifies again without network access before any decoding. Its log includes every test outcome,
+including skips outside the bundle (edge videos, generated sampling cases and the FFmpeg 8-only check).
+Any skip or absent TRX leaves the run incomplete. Keep logs and TRX even on failure. Run the independent
+protected comparisons with `tools/release-gates.sh` (CPU) or `tools/cuda-qualification-local.sh` (CUDA).
+
+```sh
+export STARLING_MODELS="$CACHE"
+tools/acquire-models.sh "$LOCKS" embeddinggemma-2/video-fp32-cpu
+source "$TEST_INPUTS/env"
+tools/ci/qualify-eg2-video.sh cpu "$BUNDLE" "$RESULTS/cpu"
+# Separate RTX 3090 lane, after the matching CUDA lock, libraries and device are configured
+tools/ci/qualify-eg2-video.sh cuda "$BUNDLE" "$RESULTS/cuda"
+```
+
 To produce another fixture version, generate `videos/` with
 `make_eg2_videos.py` and an FFmpeg build with the four encoders listed in the
 script. Generate `reference/` and raw tensors with
