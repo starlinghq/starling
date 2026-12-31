@@ -487,6 +487,11 @@ def package_readmes(catalog: dict[str, Any], repo_root: Path = REPO_ROOT) -> dic
         def block(match: re.Match[str], *, readme: Path = path) -> str:
             globs = match.group("globs").split(",")
             members = [p for p in catalog["profiles"] if any(fnmatch.fnmatchcase(p["id"], g) for g in globs)]
+            # The 0.6.0 package insert reports only the platform shipped in this train.
+            if readme.parent.name == "Release060":
+                members = [
+                    {**p, "compatibility": {"linux-x64 cpu": p["compatibility"]["linux-x64 cpu"]}} for p in members
+                ]
             if not members:
                 raise CatalogError(f"{readme}: maturity block matches no profile ({match.group('globs')})")
             return match.group(1) + _render_maturity_block(members) + match.group(4)

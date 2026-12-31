@@ -70,6 +70,8 @@ jobs:
           cache-dependency-path: ai-dotnet/src/Shared/OnnxWeb/package-lock.json
       - name: Release-candidate drill (no model)
         run: tools/release-drill-ai.sh --no-model
+      - name: Verify 0.6.0 CPU package selection and rejection controls
+        run: bash tools/release-drill/rc-consumer/test-scope.sh
 
   ai-dotnet:
     name: ai-dotnet

@@ -9,6 +9,8 @@ Support covers staffed work only. Response goals below are internal operating ta
 | New model | Model request template | Feasibility and effort decision within 10 working days when capacity exists |
 | Questions | GitHub Discussions | Best effort |
 
+**0.6.0 only:** [six Linux x64 CPU packages](../docs/releases/ai-0.6.0.md). E5 and GLiNER2 CPU are in scope for regression support. PaddleOCR remains Experimental. No CUDA support for this version.
+
 Check the maturity status of a model profile before depending on it. Only Stable profiles carry regression support, backed by the weekly CPU qualification run and the per-release GPU run.
 
 Support windows ([support policy](../docs/support-policy.md#maturity-levels-in-practice)):

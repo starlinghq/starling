@@ -13,7 +13,7 @@ name: qualification
 # screens each for growth: CPU regression runs weekly (and on every release tag). A failure here is handled like a
 # regression report. No job here uses a GPU: CUDA qualification (the CUDA test projects, G1, G2 and G3 of every CUDA
 # profile on its release sets, and a soak smoke test per CUDA profile) runs on an RTX 3090 with
-# tools/cuda-qualification-local.sh before every release tag (docs/support-policy.md, "Regression support").
+# tools/cuda-qualification-local.sh before every release tag except ai-v0.6.0 (Linux x64 CPU only) (docs/support-policy.md, "Regression support").
 #
 # Jobs:
 #   assets         the lock of every public CPU profile (tools/qualification.py), uploaded as evidence. Each job that

@@ -146,7 +146,7 @@ CI: `qualification` job `release-gates`.
 
 ### `cuda-qualification-local.sh`
 
-The CUDA qualification: the regression support of the CUDA profiles (`docs/support-policy.md`, "Regression support"). No workflow runs it; the maintainer runs it on an NVIDIA GeForce RTX 3090 before every `ai-v*` tag. It replaced the RunPod job `cuda` of the qualification workflow on 2026-11-15 and keeps its work and output layout.
+The CUDA qualification: the regression support of the CUDA profiles (`docs/support-policy.md`, "Regression support"). No workflow runs it; the maintainer runs it on an NVIDIA GeForce RTX 3090 before every `ai-v*` tag except the CPU-only `ai-v0.6.0`. It replaced the RunPod job `cuda` of the qualification workflow on 2026-11-15 and keeps its work and output layout.
 
 ```sh
 STARLING_MODELS=<model cache> STARLING_EMBEDDINGGEMMA2_VIDEO_TENSORS=<dir> \
@@ -276,10 +276,11 @@ After the Linux drill below, run its 0.6.0 consumer extension from the same chec
 packed commit for reused archives. Use a new output directory outside the checkout. Keep the logs, SHA256SUMS,
 source.txt and packages.lock.json with the candidate. The full cache, models and binaries are local only.
 The consumer checks the invoice against the existing OCR corpus and PaddleOcrTests, then exercises the E5
-README query. PaddleOCR remains Experimental. Public mode is for the tagged release after publication.
+README query and GLiNER2 entity sample. PaddleOCR remains Experimental. Public mode is for the tagged release after publication.
 
 ```sh
-tools/release-drill-rc.sh artifacts/release-drill-ai HEAD "$RESULTS/candidate"
+python3 -I tools/release-drill/rc-consumer/packages.py select 0.6.0 "$(git rev-parse HEAD)" artifacts/release-drill-ai "$RESULTS/packages"
+tools/release-drill-rc.sh "$RESULTS/packages" HEAD "$RESULTS/candidate"
 # After publication only
 tools/release-drill-rc.sh public ai-v0.6.0 "$RESULTS/published"
 ```
