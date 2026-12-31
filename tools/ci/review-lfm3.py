@@ -4,8 +4,9 @@ import hashlib
 import json
 from pathlib import Path
 
+import yaml
+
 from model_pipeline import upstream
-from model_pipeline.manifest import load
 
 manifest = Path("model-pipeline/registry/lfm3-1.7b/onnx-fp32-cpu/manifest.yaml")
 parser = argparse.ArgumentParser(description=__doc__)
@@ -17,15 +18,16 @@ scheduled = {
     "LiquidAI/LFM3-1.7B-ONNX": "44ce599cf0f10ae75fd573cacc3cf716cad080c4",
 }
 fetch = upstream.default_fetcher(args.responses)
-data = load(manifest)
+snapshot = manifest.read_bytes()
+data = yaml.safe_load(snapshot)
 
 
 def listing(repo, revision):
     target = revision or (scheduled[repo] if args.scheduled else None)
     info = fetch(repo, target)
-    files = info.get("siblings")
-    if (target and info.get("sha") != target) or not files or any(
-        not f.get("blobId") or not f.get("rfilename") for f in files
+    files = info.get("siblings") if isinstance(info, dict) else None
+    if not isinstance(files, list) or not files or (target and info.get("sha") != target) or any(
+        not isinstance(f, dict) or not f.get("blobId") or not f.get("rfilename") for f in files
     ):
         raise upstream.UpstreamError(f"{repo}: missing or inconsistent listing")
     return info
@@ -36,7 +38,7 @@ incomplete = any(c.status == "error" or c.status == "unchecked" or "unavailable"
 print(json.dumps({
     "source": "52305184665" if args.scheduled else "main",
     "manifest": str(manifest),
-    "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+    "manifest_sha256": hashlib.sha256(snapshot).hexdigest(),
     "verified": data["maintenance"]["latest_verified_upstream_revision"],
     "discovery_complete": not incomplete,
     "sources": [c.as_dict() for c in checks],
