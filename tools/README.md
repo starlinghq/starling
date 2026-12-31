@@ -218,13 +218,19 @@ including skips outside the bundle (edge videos, generated sampling cases and th
 Any skip or absent TRX leaves the run incomplete. Keep logs and TRX even on failure. Run the independent
 protected comparisons with `tools/release-gates.sh` (CPU) or `tools/cuda-qualification-local.sh` (CUDA).
 
-```sh
-export STARLING_MODELS="$CACHE"
-tools/acquire-models.sh "$LOCKS" embeddinggemma-2/video-fp32-cpu
-source "$TEST_INPUTS/env"
-tools/ci/qualify-eg2-video.sh cpu "$BUNDLE" "$RESULTS/cpu"
-# Separate RTX 3090 lane, after the matching CUDA lock, libraries and device are configured
-tools/ci/qualify-eg2-video.sh cuda "$BUNDLE" "$RESULTS/cuda"
+Use one provider per invocation. Set `PROVIDER=cpu` for CPU, or `PROVIDER=cuda`
+only on the separate RTX 3090 host after configuring its device and libraries.
+Use the verified bundle selection from the successful setup above.
+
+```bash
+(
+    set -eu
+    case "$PROVIDER" in cpu|cuda) ;; *) exit 2 ;; esac
+    export STARLING_MODELS="${CACHE:?}"
+    tools/acquire-models.sh "${LOCKS:?}" "embeddinggemma-2/video-fp32-$PROVIDER"
+    source "${TEST_INPUTS:?}/env"
+    tools/ci/qualify-eg2-video.sh "$PROVIDER" "${STARLING_EMBEDDINGGEMMA2_VIDEO_FIXTURES:?}" "${RESULTS:?}/$PROVIDER"
+)
 ```
 
 To produce another fixture version, generate `videos/` with
