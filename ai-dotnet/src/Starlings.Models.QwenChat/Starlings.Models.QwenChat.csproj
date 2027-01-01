@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>0.6.0 Linux x64 CPU only. Experimental Qwen4-35B-A3B asset locks for FROST, Halogen HT4 and GGUF, plus Qwen3-0.6B and Qwen2.5-0.5B-Instruct model definitions. Explicit acquisition only. No weights or inference backend.</Description>
+    <Description>0.6.0 Linux x64 CPU only. Experimental Qwen4-35B-A3B asset locks for FROST, Halogen HT4 and GGUF, plus Qwen3-0.6B and Qwen2.5-0.5B-Instruct model definitions. Explicit acquisition only. No weights or inference backend. Maturity is per model profile. See the README for the 0.6.0 support scope.</Description>
     <PackageTags>llm;chat;qwen;qwen4;qwen3;qwen2.5;chat-template;tool-calling</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

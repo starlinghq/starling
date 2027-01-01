@@ -4,7 +4,7 @@
     <IsPackable>true</IsPackable>
     <!-- Trim, AOT and single-file analyzers on (warnings are errors). -->
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>0.6.0 Linux x64 CPU only. Shared generation contracts, chat turns, templates, tool calls, incremental decoding and Microsoft.Extensions.AI mappings. No inference backend.</Description>
+    <Description>0.6.0 Linux x64 CPU only. Shared generation contracts, chat turns, templates, tool calls, incremental decoding and Microsoft.Extensions.AI mappings. No inference backend. Maturity is per model profile. See the README for the 0.6.0 support scope.</Description>
     <PackageTags>llm;text-generation;chat-template;tool-calling;streaming;abstractions</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
