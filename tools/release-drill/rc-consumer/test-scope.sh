@@ -21,6 +21,12 @@ symbols=Starlings.Models.PaddleOcr.0.6.0.snupkg
 mv "$feed/$symbols" "$work/"
 reject 0.6.0 "$sha"
 mv "$work/$symbols" "$feed/"
+for pkg in Starlings.Models.QwenChat Starlings.Generation.Abstractions; do
+    archive="$pkg.0.6.0.nupkg"
+    mv "$feed/$archive" "$work/"
+    reject 0.6.0 "$sha"
+    mv "$work/$archive" "$feed/"
+done
 cp artifacts/release-drill-ai/Starlings.Models.Lfm3.0.6.0.nupkg "$feed/"
 reject 0.6.0 "$sha"
 echo "CPU scope checks passed"

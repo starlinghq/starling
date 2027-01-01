@@ -6,7 +6,8 @@ import json
 import sys
 from pathlib import Path
 
-from packages import PACKAGES, ROOT as root, require, verify
+from packages import PACKAGES, require, verify
+from packages import ROOT as root
 
 feed, commit, phase = sys.argv[1:]
 expected = set(PACKAGES)
@@ -41,6 +42,18 @@ else:
         and token["contentHash"]
         == pin["dependencies"]["net10.0"]["Starlings.Tokenizers"]["contentHash"],
         "Incorrect transitive Tokenizers version or digest",
+    )
+    ai = "Microsoft.Extensions.AI.Abstractions"
+    ai_pin = json.loads(
+        (
+            root / "ai-dotnet/src/Starlings.Generation.Abstractions/packages.lock.json"
+        ).read_text()
+    )["dependencies"]["net10.0"][ai]
+    require(
+        deps[ai]["type"] == "Transitive"
+        and deps[ai]["resolved"] == ai_pin["resolved"]
+        and deps[ai]["contentHash"] == ai_pin["contentHash"],
+        "Unexpected AI abstractions version or digest",
     )
     for name, dep in deps.items():
         if name in expected:

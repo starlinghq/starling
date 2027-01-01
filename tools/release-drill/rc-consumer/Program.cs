@@ -1,10 +1,26 @@
+using Starlings.Acquisition;
+using Starlings.Models.QwenChat;
 using Starlings.Models.E5;
 using SkiaSharp;
 using Starlings.Models.Gliner2;
 using Starlings.Models.PaddleOcr;
 using Starlings.Runtime.Onnx;
 
-if (args[0] == "ocr")
+if (args[0] == "qwen4")
+{
+    string[] variants = ["frost3", "frost3.5", "frost4", "ht4-abliterated", "ud-q6-k-xl", "q8-0", "bf16"];
+    if (Qwen4Bundle.All.Count != variants.Length)
+        throw new InvalidDataException("Unexpected Qwen4 bundle count");
+    foreach (var variant in variants)
+    {
+        var bundle = Qwen4Bundle.FromId("qwen4-35b-a3b-" + variant);
+        var packaged = ModelAssetLock.Load(Path.Combine(args[1], bundle.Id + ".checkpoint.lock.json"));
+        if (bundle.Lock.ToJson() != packaged.ToJson() || bundle.Lock.Name != bundle.Id)
+            throw new InvalidDataException($"Embedded and packaged locks differ for {bundle.Id}");
+        Console.WriteLine($"{bundle.Id} {bundle.Lock.Revision} {bundle.Lock.TotalSize} bytes");
+    }
+}
+else if (args[0] == "ocr")
 {
     await PaddleOcrModelAssets.DownloadAsync();
     using var engine = PaddleOcrEngine.Create(PaddleOcrModelAssets.OpenLocal());

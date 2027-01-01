@@ -17,6 +17,9 @@ BASE = (
     "Starlings.Models.Abstractions",
 )
 TOKEN = "Starlings.Tokenizers"
+GENERATION = "Starlings.Generation.Abstractions"
+QWEN = "Starlings.Models.QwenChat"
+AI = "Microsoft.Extensions.AI.Abstractions"
 PACKAGES = {
     BASE[0]: (),
     BASE[1]: ("Microsoft.ML.OnnxRuntime.Managed",),
@@ -24,8 +27,10 @@ PACKAGES = {
     "Starlings.Models.PaddleOcr": BASE,
     "Starlings.Models.E5": (*BASE, TOKEN),
     "Starlings.Models.Gliner2": (*BASE, TOKEN),
+    GENERATION: (TOKEN, AI),
+    QWEN: (BASE[0], GENERATION, TOKEN),
 }
-PINS = {TOKEN: "[0.3.6]", "Microsoft.ML.OnnxRuntime.Managed": "[1.30.0]"}
+PINS = {AI: "10.10.1", TOKEN: "[0.3.6]", "Microsoft.ML.OnnxRuntime.Managed": "[1.30.0]"}
 
 
 def require(ok, detail):
@@ -35,7 +40,9 @@ def require(ok, detail):
 
 def verify(folder, commit, *, selected=True):
     record = (ROOT / "docs/releases/ai-0.6.0.md").read_text()
-    listed = re.findall(r"^\| `(Starlings\.[\w.]+)` \| 0\.6\.0 \|", record, re.M)
+    listed = re.findall(
+        r"^\| `(Starlings\.[\w.]+)` \| 0\.6\.0 \|", record, re.MULTILINE
+    )
     require(sorted(listed) == sorted(PACKAGES), "Unexpected 0.6.0 release record")
     require(re.fullmatch("[0-9a-f]{40}", commit), "Expected full Git commit")
     names = {
@@ -77,10 +84,24 @@ def verify(folder, commit, *, selected=True):
             description = meta.findtext("{*}description")
             require(
                 description.startswith("0.6.0 Linux x64 CPU only.")
-                and not re.search("cuda|gpu", description, re.I),
+                and not re.search("cuda|gpu", description, re.IGNORECASE),
                 f"Wrong scope: {name}",
             )
             if name.endswith(".nupkg"):
+                if pkg == QWEN:
+                    locks = ROOT / "ai-dotnet/src" / QWEN / "locks"
+                    assets = sorted(locks.glob("qwen4-*.checkpoint.lock.json"))
+                    require(
+                        len(assets) == 7
+                        and sorted(
+                            n for n in z.namelist() if n.startswith("locks/qwen4-")
+                        )
+                        == ["locks/" + f.name for f in assets]
+                        and all(
+                            z.read("locks/" + f.name) == f.read_bytes() for f in assets
+                        ),
+                        f"Unexpected Qwen4 asset locks: {name}",
+                    )
                 require(
                     z.read("README.md")
                     == (ROOT / "ai-dotnet/src/Release060/README.md").read_bytes(),

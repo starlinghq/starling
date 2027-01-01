@@ -130,9 +130,10 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
-          # The verified artifact contains exactly these six packages, in dependency order.
+          # The verified artifact contains exactly these eight packages, in dependency order.
           for id in Starlings.Acquisition Starlings.Runtime.Onnx Starlings.Models.Abstractions \
-                    Starlings.Models.PaddleOcr Starlings.Models.E5 Starlings.Models.Gliner2; do
+                    Starlings.Models.PaddleOcr Starlings.Models.E5 Starlings.Models.Gliner2 \
+                    Starlings.Generation.Abstractions Starlings.Models.QwenChat; do
             dotnet nuget push "packages/$id.$VERSION.nupkg" --api-key "${NUGET_API_KEY}" \
               --source https://api.nuget.org/v3/index.json
           done

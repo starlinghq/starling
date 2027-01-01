@@ -23,6 +23,7 @@ dotnet restore -p:WarningsAsErrors=NU1608 --use-lock-file "${sources[@]}" | tee 
 dotnet restore -p:WarningsAsErrors=NU1608 --locked-mode --force "${sources[@]}" | tee locked.log
 python3 "$template/check.py" "$feed" "$commit" lock | tee graph.log
 dotnet build --no-restore -c Release | tee build.log
+dotnet bin/Release/net10.0/Consumer.dll qwen4 "$NUGET_PACKAGES/starlings.models.qwenchat/0.6.0/locks" | tee qwen4.log
 failed=0
 for sample in ocr e5 gliner2; do
     dotnet bin/Release/net10.0/Consumer.dll "$sample" invoice.png expected.txt >"$sample.log" 2>&1 || failed=1

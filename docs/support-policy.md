@@ -94,8 +94,8 @@ Matrix rows beyond Linux x64 need qualification runs on that platform (P-018, wo
 ## Regression support
 
 **Exception for ai-v0.6.0 only.** The maintainer approved a Linux x64 CPU release limited to the
-[six listed packages](releases/ai-0.6.0.md). Require model tests, release-set G1–G3 and one-hour soaks
-for E5 and GLiNER2 CPU on the frozen commit. PaddleOCR remains Experimental. This tag makes no CUDA
+[eight listed packages](releases/ai-0.6.0.md). Require model tests, release-set G1–G3 and one-hour soaks
+for E5 and GLiNER2 CPU on the frozen commit. PaddleOCR and QwenChat remain Experimental. Qwen4 is limited to asset acquisition. This tag makes no CUDA
 support claim and is exempt from the pre-tag RTX 3090 run below. Deferred profiles have no new
 qualification in this release. Keep scheduled checks, all failures and existing support windows.
 The normal pre-tag requirement applies again to subsequent releases.
