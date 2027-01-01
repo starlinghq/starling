@@ -20,6 +20,23 @@ Maturity is per profile, generated from the registry manifests by `model-pipelin
 | `ppocrv5-mobile/onnx-fp32-cpu` | experimental | linux-x64 cpu: experimental |
 <!-- /catalog:maturity -->
 
+## Qwen4 asset acquisition
+
+Install `Starlings.Models.QwenChat` 0.6.0 for the seven Experimental Qwen4-35B-A3B locks.
+NuGet brings in Generation.Abstractions and Acquisition 0.6.0, Tokenizers 0.3.6 and
+Microsoft.Extensions.AI.Abstractions 10.10.1 or later. This path requires no ONNX runtime.
+
+```csharp
+using Starlings.Models.QwenChat;
+
+foreach (var bundle in Qwen4Bundle.All)
+    Console.WriteLine($"{bundle.Id} {bundle.Lock.TotalSize} bytes");
+```
+
+Pass a selected lock to `ModelAssetStore.DownloadAsync` for explicit acquisition.
+See the [hardware guide](https://github.com/starlinghq/starling/blob/main/ai-dotnet/tools/Starlings.Qwen4.Chat/README.md)
+before downloading. Weights, CLI tools and inference engines are separate. No Qwen4 inference profile is qualified here.
+
 ## Usage
 
 The following links describe the APIs across versions. Only their CPU instructions apply here.

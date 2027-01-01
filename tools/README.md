@@ -275,7 +275,7 @@ Not run by a workflow.
 After the Linux drill below, run its 0.6.0 consumer extension from the same checkout. Supply the original
 packed commit for reused archives. Use a new output directory outside the checkout. Keep the logs, SHA256SUMS,
 source.txt and packages.lock.json with the candidate. The full cache, models and binaries are local only.
-The consumer checks the invoice against the existing OCR corpus and PaddleOcrTests, then exercises the E5
+The consumer compares all seven embedded Qwen4 locks to the installed package files offline. It checks the invoice against the existing OCR corpus and PaddleOcrTests, then exercises the E5
 README query and GLiNER2 entity sample. PaddleOCR remains Experimental. Public mode is for the tagged release after publication.
 
 ```sh

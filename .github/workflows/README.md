@@ -100,11 +100,11 @@ git tag ai-v0.6.0 && git push origin ai-v0.6.0
 
 - **Triggers:** `push` of tags `ai-v*`; `workflow_dispatch`, which builds the candidate only and never publishes. Concurrency group `release-<ref>`, not cancelled in progress.
 - The tokenizer is not released here: it is the published `Starlings.Tokenizers` (`starlinghq/tokenizers`), pinned exactly.
-- The 0.6.0 CPU allowlist in `tools/release-drill/rc-consumer/packages.py` selects six packages after the full drill. Another version requires a new scope review.
+- The 0.6.0 CPU allowlist in `tools/release-drill/rc-consumer/packages.py` selects eight packages after the full drill. Another version requires a new scope review.
 
 | Job | Condition | What it does |
 | --- | --- | --- |
-| `candidate` ("release candidate") | always | Boundary check; reads the version from `ai-dotnet/src/Starlings.Models.E5` (`dotnet msbuild -getProperty:Version`). On a tag: the tag must equal `ai-v<version>` and point at a commit on `main`. The release record `docs/releases/ai-<version>.md` must exist. Then `tools/release-drill-ai.sh --no-model`, and the publishable set (six packages and matching symbols) is uploaded as the artifact `packages` (90 days). |
+| `candidate` ("release candidate") | always | Boundary check; reads the version from `ai-dotnet/src/Starlings.Models.E5` (`dotnet msbuild -getProperty:Version`). On a tag: the tag must equal `ai-v<version>` and point at a commit on `main`. The release record `docs/releases/ai-<version>.md` must exist. Then `tools/release-drill-ai.sh --no-model`, and the publishable set (eight packages and matching symbols) is uploaded as the artifact `packages` (90 days). |
 | `publish` ("publish to nuget.org") | tag pushes only; needs `candidate` | Runs in the `release` environment, which has a required reviewer, so it waits for approval. Permissions `contents: write` (GitHub release) and `id-token: write` (NuGet trusted publishing). Downloads the `packages` artifact and checks the exact allowlist, pins, commit and candidate checksums; logs in with `NuGet/login` (OIDC, user `vars.NUGET_USER`; a short-lived key, no stored API key); pushes dependencies first (`Starlings.Acquisition`, `Starlings.Runtime.Onnx`, `Starlings.Models.Abstractions`, `Starlings.Models.PaddleOcr`, `Starlings.Models.E5`, `Starlings.Models.Gliner2`), without `--skip-duplicate` (a published version is immutable); creates the GitHub release through the REST API with `actions/github-script` (no `gh` CLI on the runner), the release record as notes and the packages attached (a pre-release for a version with a suffix); a rerun keeps an existing release for the tag and uploads only the assets it lacks. |
 
 ## docs-pages
