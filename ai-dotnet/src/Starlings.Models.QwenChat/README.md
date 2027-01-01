@@ -19,6 +19,10 @@ string text = QwenChatTemplate.Render(checkpoint, [new(QwenChatRole.User, "Expla
 int[] promptIds = [.. tokenizer.Encode(text, addSpecialTokens: false).Ids];
 ```
 
+## Qwen4-35B-A3B asset bundles
+
+`Qwen4Bundle.All` lists the pinned external-runtime distributions. Use `Qwen4Bundle.FromId("qwen4-35b-a3b-frost3.5").Lock` with `ModelAssetStore`. The package also carries the JSON locks under `locks/`. See the [capacity table and chat tool](https://github.com/starlinghq/starling/blob/main/ai-dotnet/tools/Starlings.Qwen4.Chat/README.md). These experimental bundles have no in-process Starling decoder or ONNX profile. The maturity table covers the earlier checkpoints only.
+
 ## Maturity
 
 <!-- catalog:maturity profiles=qwen3-0.6b/*,qwen2.5-0.5b-instruct/* -->

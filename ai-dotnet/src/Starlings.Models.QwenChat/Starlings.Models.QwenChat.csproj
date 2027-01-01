@@ -10,6 +10,7 @@
     <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
     <None Include="LICENSE.Qwen.txt" Pack="true" PackagePath="" />
     <!-- QwenChatCheckpoint.Lock of each checkpoint as a JSON lock (schema_version 2) for tools outside .NET; a test keeps them equal. -->
+    <EmbeddedResource Include="locks/qwen4-*.checkpoint.lock.json" LogicalName="%(Filename)%(Extension)" />
     <None Include="locks/*.checkpoint.lock.json" Pack="true" PackagePath="locks" />
     <ProjectReference Include="../Starlings.Generation.Abstractions/Starlings.Generation.Abstractions.csproj" />
     <PackageReference Include="Starlings.Tokenizers" />

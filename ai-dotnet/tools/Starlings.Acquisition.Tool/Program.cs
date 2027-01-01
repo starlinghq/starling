@@ -9,7 +9,7 @@
 //   clean <lock>      Remove the lock's partial downloads and stale lock files (files another download holds are skipped).
 //   lock <lock>       Print the lock as JSON.
 //   path <lock>       Print the snapshot directory.
-// <lock> is a known name (multilingual-e5-small, gliner2-base-v1, embeddinggemma-2, embeddinggemma-2-image) or the path of a JSON lock file. Files with an explicit
+// <lock> is a known name (multilingual-e5-small, gliner2-base-v1, embeddinggemma-2, embeddinggemma-2-image, Qwen4 bundle ids) or the path of a JSON lock file. Files with an explicit
 // source (the GLiNER2 and EmbeddingGemma 2 ONNX graphs) download from that address, without the Hub token.
 // Options:
 //   --cache <dir>     Cache root (default: $STARLING_MODELS, else the user cache directory).
@@ -26,6 +26,7 @@ using Starlings.Acquisition;
 using Starlings.Models.E5;
 using Starlings.Models.EmbeddingGemma2;
 using Starlings.Models.Gliner2;
+using Starlings.Models.QwenChat;
 
 return await ToolMain.RunAsync(ToolBody);
 
@@ -38,6 +39,11 @@ async Task<int> ToolBody()
         [EmbeddingGemma2ModelAssets.Lock.Name] = EmbeddingGemma2ModelAssets.Lock,
         [EmbeddingGemma2ModelAssets.ImageLock.Name] = EmbeddingGemma2ModelAssets.ImageLock,
     };
+
+    foreach (var bundle in Qwen4Bundle.All)
+    {
+        known.Add(bundle.Id, bundle.Lock);
+    }
 
     if (args.Length < 2 || args[0] is "-h" or "--help")
     {
@@ -208,7 +214,7 @@ async Task<int> ToolBody()
         }
 
         Console.Error.WriteLine(
-            "usage: <download|verify|status|clean|lock|path> <multilingual-e5-small | gliner2-base-v1 | embeddinggemma-2 | embeddinggemma-2-image | lock.json> " +
+            "usage: <download|verify|status|clean|lock|path> <multilingual-e5-small | gliner2-base-v1 | embeddinggemma-2 | embeddinggemma-2-image | Qwen4 bundle id | lock.json> " +
             "[--cache <dir>] [--size-only] [--parallel <n>] [--mirror <url>]... [--from <dir>]... [--offline] [--lock-timeout <seconds>]");
         return 2;
     }

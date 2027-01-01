@@ -8,6 +8,7 @@ Command-line tools for acquisition, fidelity stage results, operational qualific
 | [`Starlings.Acquisition.Tool`](#starlingsacquisitiontool) | Download, verify, print or locate a model asset lock. | yes |
 | [`Starlings.Fidelity.Tool`](#starlingsfidelitytool) | Stage results for e5, GLiNER2 and EmbeddingGemma 2; G1 tokenizer and G3 task-quality candidate outputs. | yes |
 | [`Starlings.Fidelity.Tool.Cuda`](#starlingsfidelitytoolcuda) | The same sources against the CUDA native runtime. | no (local) |
+| [`Starlings.Qwen4.Chat`](Starlings.Qwen4.Chat/README.md) | Inspect and verify Qwen4 bundles and test an external chat endpoint. | yes |
 | [`Starlings.Qwen35.Fidelity`](#starlingsqwen35fidelity) | Qwen3.5-0.8B parity, semantics, long-context and stress runs; G3 generation outputs. | yes |
 | [`Starlings.Bert.Fidelity.Tool`](#starlingsbertfidelitytool) | The .NET stage of the `bert-onnx-cpu-v1` onboarding route. | yes |
 | [`Starlings.Generation.Fidelity`](#starlingsgenerationfidelity) | The .NET stage of the `qwen-genai-cpu-v1` onboarding route (QwenChat). | yes |

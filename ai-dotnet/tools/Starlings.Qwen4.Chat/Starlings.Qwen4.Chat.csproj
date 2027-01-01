@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Starlings.Models.QwenChat/Starlings.Models.QwenChat.csproj" />
+    <Compile Include="../Shared/ToolMain.cs" Link="Shared/ToolMain.cs" />
+  </ItemGroup>
+</Project>
