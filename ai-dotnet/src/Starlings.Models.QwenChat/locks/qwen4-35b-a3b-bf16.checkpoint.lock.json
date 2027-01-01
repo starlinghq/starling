@@ -1,0 +1,23 @@
+{
+  "schema_version": 2,
+  "name": "qwen4-35b-a3b-bf16",
+  "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+  "revision": "e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda",
+  "files": [
+    {
+      "path": "BF16/Qwen4-35B-A3B-BF16-00001-of-00003.gguf",
+      "size": 36113704416,
+      "sha256": "395c2816afa6350a6ad980d892c562912962d59c3057bde68c186536ead23bf1"
+    },
+    {
+      "path": "BF16/Qwen4-35B-A3B-BF16-00002-of-00003.gguf",
+      "size": 35736365888,
+      "sha256": "abb6e4ca93dbed61788cddb2d27e2c9d1f8b75997a86637c54a234b05d79bbb4"
+    },
+    {
+      "path": "BF16/Qwen4-35B-A3B-BF16-00003-of-00003.gguf",
+      "size": 40960917696,
+      "sha256": "44bd68cdb9d018921156a0f8616163ca89876c37f61152f8ecb88f6496d11dc9"
+    }
+  ]
+}
