@@ -9,6 +9,10 @@ export DOTNET_ROOT=~/.dotnet PATH=~/.dotnet:$PATH
 dotnet test --solution ai-dotnet/AI.slnx
 ```
 
+## In-process HT4 preview
+
+The [HT4 preview](../docs/releases/ai-0.7.0-preview.1.md) adds two portable libraries and two opt-in GPU backends. Choose [ROCm](src/Starlings.Runtime.Rocm/README.md) or [CUDA](src/Starlings.Runtime.Cuda/README.md) for a complete console example. Device drivers and model files remain application dependencies. CI builds the managed bindings and runs weight-free tests. Actual GPU launches require separate hardware checks.
+
 ## Packages
 
 | Package | Purpose | Status |
