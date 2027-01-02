@@ -21,7 +21,7 @@ internal sealed unsafe partial class DeviceSession : IDisposable
 
     internal string DeviceName { get; }
 
-    internal DeviceSession()
+    internal DeviceSession(bool dense = false)
     {
         if (!OperatingSystem.IsLinux() || !Environment.Is64BitProcess || !BitConverter.IsLittleEndian)
         {
@@ -41,7 +41,7 @@ internal sealed unsafe partial class DeviceSession : IDisposable
             Check(GetDeviceName(name, 256, 0));
             DeviceName = System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)name)!;
             Check(StreamCreate(out _stream, StreamFlags));
-            _module = Build();
+            _module = Build(dense);
             _htIn = Lookup("ht4_input");
             _mixRotate = Lookup("mix_rotate");
             _htJoint = new nint[Qwen4.VerifyRows - 1];
@@ -86,9 +86,9 @@ internal sealed unsafe partial class DeviceSession : IDisposable
         }
     }
 
-    private static nint Build()
+    private static nint Build(bool dense)
     {
-        byte[] image = Qwen4Kernels.Compile();
+        byte[] image = Qwen4Kernels.Compile(dense);
         fixed (byte* p = image)
         {
             Check(Load(out nint module, p));

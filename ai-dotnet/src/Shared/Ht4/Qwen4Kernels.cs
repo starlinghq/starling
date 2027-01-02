@@ -16,7 +16,9 @@ public static class Qwen4Kernels
 {
     /// <summary>Compiles the embedded kernel suite for the selected architecture.
     /// Advanced hosts can load this image into their own module and stream.</summary>
-    public static unsafe byte[] Compile()
+    public static byte[] Compile() => Compile(false);
+
+    internal static unsafe byte[] Compile(bool dense)
     {
         const string Resource = "strix.hip";
         using var source = new StreamReader(typeof(DeviceSession).Assembly.GetManifestResourceStream(Resource)!);
@@ -31,6 +33,12 @@ public static class Qwen4Kernels
         string code = source.ReadToEnd() + "\n" + model.ReadToEnd() + "\n" + mtp.ReadToEnd() + "\n" + tiles.ReadToEnd();
         ReadOnlySpan<byte> architecture = "--gpu-architecture=gfx1151"u8;
 #endif
+        if (dense)
+        {
+            using var decoder = new StreamReader(typeof(DeviceSession).Assembly.GetManifestResourceStream("dense.hip")!);
+            code += "\n" + decoder.ReadToEnd();
+        }
+
         CheckCompiler(CreateProgram(out nint program, code, Resource, 0, 0, 0));
         try
         {

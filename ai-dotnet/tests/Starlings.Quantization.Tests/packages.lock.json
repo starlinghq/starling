@@ -129,25 +129,39 @@
           "xunit.v3.runner.common": "[4.0.1]"
         }
       },
+      "starlings.ht4": {
+        "type": "Project",
+        "dependencies": {
+          "Starlings.Runtime.Cuda": "[0.7.0-preview.2, )",
+          "Starlings.Runtime.Rocm": "[0.7.0-preview.2, )",
+          "Starlings.Tokenizers": "[0.3.6, 0.3.6]"
+        }
+      },
       "starlings.quantization": {
         "type": "Project"
       },
       "starlings.runtime.cuda": {
         "type": "Project",
         "dependencies": {
-          "Starlings.Quantization": "[0.6.0, )",
-          "Starlings.Weights": "[0.6.0, )"
+          "Starlings.Quantization": "[0.7.0-preview.2, )",
+          "Starlings.Weights": "[0.7.0-preview.2, )"
         }
       },
       "starlings.runtime.rocm": {
         "type": "Project",
         "dependencies": {
-          "Starlings.Quantization": "[0.6.0, )",
-          "Starlings.Weights": "[0.6.0, )"
+          "Starlings.Quantization": "[0.7.0-preview.2, )",
+          "Starlings.Weights": "[0.7.0-preview.2, )"
         }
       },
       "starlings.weights": {
         "type": "Project"
+      },
+      "Starlings.Tokenizers": {
+        "type": "CentralTransitive",
+        "requested": "[0.3.6, 0.3.6]",
+        "resolved": "0.3.6",
+        "contentHash": "dNUaUK+g7xop4cM4ZcN2YSZP9c4dHhpenjEwcQfUf0zNGqJE28F28shgU3pDb3LkxpYqqyOyzG19hcWmFJtjQg=="
       }
     }
   }

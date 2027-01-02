@@ -1,8 +1,26 @@
 # Starlings.Runtime.Rocm
 
+## Dense Qwen2, Qwen3 and Llama
+
+[Convert and verify a local checkpoint](https://github.com/starlinghq/starling/blob/ai-v0.7.0-preview.2/ai-dotnet/tools/Starlings.Ht4/README.md). Install this package at `0.7.0-preview.2` and `Starlings.Tokenizers` at `0.3.6`. The same Linux device prerequisites below apply. Required memory depends on the bundle and context. Run this code on one dedicated thread.
+
+```csharp
+using Starlings.Runtime.Rocm;
+using Starlings.Tokenizers;
+
+using var session = new DenseSession(args[0], capacity: 2048);
+var tokenizer = Tokenizer.FromFile(Path.Combine(args[0], "tokenizer.json"));
+int[] prompt = [.. tokenizer.Encode("The capital of France is", false).Ids];
+Console.WriteLine(tokenizer.Decode(session.Generate(prompt, 16), true));
+```
+
+`Generate` resets the KV cache. Use `Reset` and `Forward` to append tokens and read next-token logits for custom decoding. The dense profile runs one sequence without adapters or drafting.
+
+## Qwen4 text bundle
+
 Experimental Qwen4-35B-A3B HT4 text inference in a .NET 10 app on Linux x64. Expose one device to the process. AMD Strix Halo (Radeon 8060S, gfx1151) with ROCm 7 and HIPRTC 7. Long prompts use the RDNA WMMA path from 512 tokens.
 
-Install `Starlings.Runtime.Rocm` version `0.7.0-preview.1` and `Starlings.Tokenizers` version `0.3.6` for the text example. Weights and Quantization are exact transitive dependencies. No server, model files or native drivers are bundled.
+Install `Starlings.Runtime.Rocm` version `0.7.0-preview.2` and `Starlings.Tokenizers` version `0.3.6` for the text example. Weights and Quantization are exact transitive dependencies. No server, model files or native drivers are bundled.
 
 ```csharp
 using Starlings.Runtime.Rocm;

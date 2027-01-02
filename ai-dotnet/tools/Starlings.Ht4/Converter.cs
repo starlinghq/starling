@@ -1,0 +1,121 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using Starlings.Quantization;
+using Starlings.Weights;
+
+namespace Starlings.Ht4;
+
+internal static class Converter
+{
+    internal static void Convert(string input, string output)
+    {
+        if (!BitConverter.IsLittleEndian || File.Exists(output) || Directory.Exists(output))
+        {
+            throw new InvalidOperationException("Use a little-endian host and a new output directory.");
+        }
+
+        var source = new Source(input);
+        string temporary = Path.TrimEndingDirectorySeparator(Path.GetFullPath(output)) + ".partial-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(temporary);
+        try
+        {
+            string tokenizer = TokenizerAsset.Prepare(input, temporary, source.Profile.Vocabulary);
+            string target = Path.Combine(temporary, DenseBundle.Model);
+            Write(source, target);
+            foreach (var (name, hash) in source.Hashes)
+            {
+                if (hash != DenseBundle.Digest(Path.Combine(input, name)))
+                {
+                    throw new InvalidDataException($"Source changed during conversion: {name}.");
+                }
+            }
+
+            var bundle = new DenseBundle(1, source.Profile, DenseBundle.Digest(target),
+                tokenizer, source.Hashes);
+            bundle.Save(temporary);
+            _ = DenseBundle.Open(temporary);
+            using (var file = new HgnFile(target))
+            {
+                file.Verify();
+            }
+
+            Directory.Move(temporary, output);
+        }
+        finally
+        {
+            if (Directory.Exists(temporary))
+            {
+                Directory.Delete(temporary, recursive: true);
+            }
+        }
+    }
+
+    private static void Write(Source source, string target)
+    {
+        using var stream = File.Create(target);
+        using var header = new BinaryWriter(stream);
+        var tensors = source.Profile.Tensors().ToArray();
+        int count = tensors.Sum(t => t.Quantized ? 3 : 1);
+        long entry = 104;
+        long start = (entry + (count * 160) + 63) & ~63L;
+        stream.Position = start;
+        foreach (var t in tensors)
+        {
+            Console.Error.WriteLine(t.Name);
+            float[] values = source.Read(t.Name);
+            if (t.Quantized)
+            {
+                var projection = Ht4Encoder.Encode(values, t.Rows, t.Columns);
+                Add(t.Name, projection.Packed, projection.Right.Length, projection.Left.Length, true);
+                Add(t.Name[..^7] + ".suh", MemoryMarshal.AsBytes(projection.Left.AsSpan()), projection.Left.Length);
+                Add(t.Name[..^7] + ".svh", MemoryMarshal.AsBytes(projection.Right.AsSpan()), projection.Right.Length);
+            }
+            else
+            {
+                var stored = Array.ConvertAll(values, x => (Half)x);
+                if (Array.Exists(stored, h => !Half.IsFinite(h)))
+                {
+                    throw new InvalidDataException($"Non-finite binary16 tensor {t.Name}.");
+                }
+
+                Add(t.Name, MemoryMarshal.AsBytes(stored.AsSpan()), t.Rows, t.Columns);
+            }
+        }
+
+        long length = stream.Position;
+        stream.SetLength(length);
+        stream.Position = 0;
+        header.Write("HGN1"u8);
+        header.Write(2);
+        header.Write((long)count);
+        header.Write(104L);
+        header.Write(start);
+        header.Write(length);
+
+        void Add(string name, ReadOnlySpan<byte> bytes, int rows, int columns = 0, bool packed = false)
+        {
+            long offset = stream.Position;
+            stream.Write(bytes);
+            uint xor = 0;
+            foreach (uint word in MemoryMarshal.Cast<byte, uint>(bytes))
+            {
+                xor ^= word;
+            }
+
+            stream.Position = entry;
+            header.Write(Encoding.ASCII.GetBytes(name));
+            stream.Position = entry + 96;
+            header.Write(packed ? 16 : 2);
+            header.Write(columns == 0 ? 1 : 2);
+            header.Write((long)rows);
+            header.Write((long)columns);
+            stream.Position = entry + 136;
+            header.Write(offset);
+            header.Write((long)bytes.Length);
+            header.Write(xor);
+            header.Write(packed ? Quantization.Ht4.Codec : 0u);
+            entry += 160;
+            stream.Position = (offset + bytes.Length + 63) & ~63L;
+        }
+    }
+}
