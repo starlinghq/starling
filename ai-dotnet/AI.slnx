@@ -1,5 +1,9 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Starlings.Runtime.Cuda/Starlings.Runtime.Cuda.csproj" />
+    <Project Path="src/Starlings.Runtime.Rocm/Starlings.Runtime.Rocm.csproj" />
+    <Project Path="src/Starlings.Quantization/Starlings.Quantization.csproj" />
+    <Project Path="src/Starlings.Weights/Starlings.Weights.csproj" />
     <Project Path="src/Starlings.Models.Bert/Starlings.Models.Bert.csproj" />
     <Project Path="src/Starlings.Models.QwenChat/Starlings.Models.QwenChat.csproj" />
     <Project Path="src/Starlings.Models.QwenChat.OnnxGenAI/Starlings.Models.QwenChat.OnnxGenAI.csproj" />
@@ -40,6 +44,7 @@
     <Project Path="src/Starlings.Models.Kev.Guardrails/Starlings.Models.Kev.Guardrails.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Starlings.Quantization.Tests/Starlings.Quantization.Tests.csproj" />
     <Project Path="tests/Starlings.Models.Bert.Tests/Starlings.Models.Bert.Tests.csproj" />
     <Project Path="tests/Starlings.Models.QwenChat.Tests/Starlings.Models.QwenChat.Tests.csproj" />
     <Project Path="tests/Starlings.Models.Qwen3Embedding.Tests/Starlings.Models.Qwen3Embedding.Tests.csproj" />

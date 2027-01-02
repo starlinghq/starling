@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <VersionPrefix>0.7.0</VersionPrefix>
+    <VersionSuffix>preview.1</VersionSuffix>
+    <PackageReleaseNotes>https://github.com/starlinghq/starling/blob/main/docs/releases/ai-0.7.0-preview.1.md</PackageReleaseNotes>
+    <Description>Experimental. Portable HT4 pk16 trellis codec, transforms and projection layout. No model weights or native runtimes included.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="../Shared/Ht4/NOTICE.md" Pack="true" PackagePath="THIRD-PARTY-NOTICES.md" />
+  </ItemGroup>
+</Project>

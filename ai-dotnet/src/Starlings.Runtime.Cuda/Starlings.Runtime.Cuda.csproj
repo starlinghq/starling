@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <VersionPrefix>0.7.0</VersionPrefix>
+    <VersionSuffix>preview.1</VersionSuffix>
+    <PackageReleaseNotes>https://github.com/starlinghq/starling/blob/main/docs/releases/ai-0.7.0-preview.1.md</PackageReleaseNotes>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);STARLINGS_CUDA</DefineConstants>
+    <Description>Experimental. NVIDIA CUDA in-process Qwen4 HT4 execution. No model weights or native runtimes included.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="../Shared/Ht4/NOTICE.md" Pack="true" PackagePath="THIRD-PARTY-NOTICES.md" />
+    <ProjectReference Include="../Starlings.Weights/Starlings.Weights.csproj" />
+    <ProjectReference Include="../Starlings.Quantization/Starlings.Quantization.csproj" />
+    <Compile Include="../Shared/Ht4/*.cs" Link="Core/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Shared/Ht4/*.hip" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="*.cu" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

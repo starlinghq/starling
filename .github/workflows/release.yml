@@ -5,9 +5,10 @@ name: release
 #   git tag ai-v0.4.0 && git push origin ai-v0.4.0
 #
 # 1. candidate: boundary check; the tag must equal the ai-dotnet version, point at a commit on main and have a release
-#    record docs/releases/ai-<version>.md. The release drill (tools/release-drill-ai.sh --no-model) then packs every
-#    package from a clean clone, inspects each nuspec, and installs them into clean consumers outside the checkout. The
-#    publishable set (the explicit 0.6.0 CPU allowlist) is uploaded as the `packages` artifact.
+#    record docs/releases/ai-<version>.md. The CPU release drill (tools/release-drill-ai.sh --no-model) packs every
+#    package from a clean clone, inspects each nuspec, and installs them into clean consumers outside the checkout.
+#    CPU publication uses the explicit 0.6.0 allowlist. The HT4 preview has a separate four-package drill.
+#    Each release uploads only its own verified archives as the `packages` artifact.
 # 2. publish: waits for approval on the `release` environment, pushes exactly those bytes to nuget.org with NuGet
 #    trusted publishing (a short-lived key from GitHub OIDC; no stored API key), and creates the GitHub release with the
 #    release record as notes.
@@ -18,6 +19,11 @@ on:
   push:
     tags: ["ai-v*"]
   workflow_dispatch:
+    inputs:
+      ht4:
+        description: Build the HT4 preview candidate
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,8 +60,14 @@ jobs:
           cache-dependency-path: ai-dotnet/src/Shared/OnnxWeb/package-lock.json
       - name: Version
         id: version
+        env:
+          HT4: ${{ inputs.ht4 }}
         run: |
-          version="$(dotnet msbuild ai-dotnet/src/Starlings.Models.E5 -getProperty:Version)"
+          project=Starlings.Models.E5
+          if [[ "$GITHUB_REF_NAME" == ai-v0.7.0-preview.1 || "$HT4" == true ]]; then
+            project=Starlings.Weights
+          fi
+          version="$(dotnet msbuild "ai-dotnet/src/$project" -getProperty:Version)"
           echo "version=${version}" >>"$GITHUB_OUTPUT"
           echo "version ${version}"
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
@@ -75,14 +87,24 @@ jobs:
           fi
       # Pack, nuspec checks, local-feed push and clean consumers outside the checkout; the e5 tokenizer.json is
       # downloaded from the Hub and matched against the fixtures. --no-model skips the 470 MB model download.
-      - name: Release drill
+      - name: HT4 package and isolated consumer drill
+        if: steps.version.outputs.version == '0.7.0-preview.1'
+        run: |
+          dotnet test --project ai-dotnet/tests/Starlings.Quantization.Tests -c Release
+          python3 -I tools/release-drill/ht4/packages.py pack 0.7.0-preview.1 "$GITHUB_SHA" packages
+      - name: CPU release drill
+        if: steps.version.outputs.version == '0.6.0'
         run: tools/release-drill-ai.sh --no-model
-      - name: Select CPU release archives
+      - name: Verify release archives
         id: scope
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          python3 -I tools/release-drill/rc-consumer/packages.py select "$VERSION" "$GITHUB_SHA" artifacts/release-drill-ai packages > SHA256SUMS
+          if [[ "$VERSION" == 0.7.0-preview.1 ]]; then
+            python3 -I tools/release-drill/ht4/packages.py verify "$VERSION" "$GITHUB_SHA" packages > SHA256SUMS
+          else
+            python3 -I tools/release-drill/rc-consumer/packages.py select "$VERSION" "$GITHUB_SHA" artifacts/release-drill-ai packages > SHA256SUMS
+          fi
           cat SHA256SUMS
           echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -116,7 +138,9 @@ jobs:
         env:
           EXPECTED: ${{ needs.candidate.outputs.digest }}
         run: |
-          python3 -I tools/release-drill/rc-consumer/packages.py verify "$VERSION" "$GITHUB_SHA" packages > SHA256SUMS
+          drill=rc-consumer
+          if [[ "$VERSION" == 0.7.0-preview.1 ]]; then drill=ht4; fi
+          python3 -I "tools/release-drill/$drill/packages.py" verify "$VERSION" "$GITHUB_SHA" packages > SHA256SUMS
           [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
           echo "$EXPECTED  SHA256SUMS" | sha256sum -c -
       - name: NuGet login (OIDC)
@@ -130,10 +154,16 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
-          # The verified artifact contains exactly these eight packages, in dependency order.
-          for id in Starlings.Acquisition Starlings.Runtime.Onnx Starlings.Models.Abstractions \
-                    Starlings.Models.PaddleOcr Starlings.Models.E5 Starlings.Models.Gliner2 \
-                    Starlings.Generation.Abstractions Starlings.Models.QwenChat; do
+          case "$VERSION" in
+            0.7.0-preview.1)
+              ids=(Starlings.Weights Starlings.Quantization Starlings.Runtime.Rocm Starlings.Runtime.Cuda) ;;
+            0.6.0)
+              ids=(Starlings.Acquisition Starlings.Runtime.Onnx Starlings.Models.Abstractions
+                   Starlings.Models.PaddleOcr Starlings.Models.E5 Starlings.Models.Gliner2
+                   Starlings.Generation.Abstractions Starlings.Models.QwenChat) ;;
+            *) exit 1 ;;
+          esac
+          for id in "${ids[@]}"; do
             dotnet nuget push "packages/$id.$VERSION.nupkg" --api-key "${NUGET_API_KEY}" \
               --source https://api.nuget.org/v3/index.json
           done
