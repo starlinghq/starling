@@ -130,6 +130,22 @@ internal sealed unsafe partial class DeviceSession : IDisposable
         return new DeviceSpan { Address = address, Length = length, Dtype = dtype };
     }
 
+    // Used after a synchronous upload-time conversion. Only complete owned
+    // allocations can be retired, never a subspan or a borrowed pointer.
+    internal void Retire(in DeviceSpan span)
+    {
+        CheckOwner();
+        Need(span, span.Dtype, span.Length);
+        if (_allocations[span.Address].Length != span.Length)
+        {
+            throw new ArgumentException("Expected an entire device allocation.", nameof(span));
+        }
+
+        Check(Synchronize(_stream));
+        Check(Free(span.Address));
+        _allocations.Remove(span.Address);
+    }
+
     private void Need(in DeviceSpan span, DType dtype, ulong length)
     {
         if (span.Dtype != dtype || span.Length < length || !_allocations.TryGetValue(span.Address, out var allocation)

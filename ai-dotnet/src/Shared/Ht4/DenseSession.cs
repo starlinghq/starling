@@ -14,6 +14,7 @@ public sealed class DenseSession : IDisposable
     private const int Chunk = 32;
     private const int Splits = 8;
     private readonly DeviceSession _device;
+    private readonly GemmaDecoder? _gemma;
     private readonly int _owner = Environment.CurrentManagedThreadId;
     private readonly nint _embed, _norm, _heads, _attention, _swiglu, _logits;
     private readonly DeviceSpan _tokens, _embedding, _output, _final, _frequencies;
@@ -42,11 +43,125 @@ public sealed class DenseSession : IDisposable
     public int Capacity { get; }
 
     /// <summary>Number of tokens in the current KV cache.</summary>
-    public int Position { get; private set; }
+    public int Position
+    {
+        get => _positions[_selected];
+        private set => _positions[_selected] = value;
+    }
+
+    private readonly int[] _positions;
+    private int _selected;
+
+    /// <summary>Number of independent sequence caches sharing this session's weights.</summary>
+    public int SequenceSlots => _positions.Length;
+
+    /// <summary>Selects the slot for subsequent single-sequence operations. Reset a slot before reuse.</summary>
+    public void SelectSequence(int slot)
+    {
+        Check();
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)slot, (uint)SequenceSlots, nameof(slot));
+        _selected = slot;
+        if (_gemma != null)
+        {
+            _gemma.Selected = slot;
+        }
+    }
+
+    /// <summary>Appends one token per distinct Gemma slot and returns greedy IDs in the same order.
+    /// Slots may have different prefix lengths. The single-sequence selection does not change.</summary>
+    public void DecodeGreedy(ReadOnlySpan<int> slots, ReadOnlySpan<int> tokens, Span<int> results)
+    {
+        Check();
+        if (_gemma == null || slots.Length < 1 || slots.Length > SequenceSlots ||
+            tokens.Length != slots.Length || results.Length != slots.Length)
+        {
+            throw new ArgumentException("Expected one token and one output for each Gemma sequence.");
+        }
+
+        Span<int> positions = stackalloc int[4];
+        Span<int> indices = stackalloc int[4];
+        for (int i = 0; i < slots.Length; i++)
+        {
+            int index = slots[i];
+            if ((uint)index >= SequenceSlots || _positions[index] >= Capacity ||
+                (uint)tokens[i] >= Profile.Vocabulary || slots[..i].Contains(index))
+            {
+                throw new ArgumentException("Expected distinct slots with capacity and valid token IDs.");
+            }
+
+            positions[i] = _positions[index];
+            indices[i] = index;
+        }
+
+        _gemma.DecodeGreedy(slots, positions[..slots.Length], tokens, results);
+        for (int i = 0; i < results.Length; i++)
+        {
+            _positions[indices[i]]++;
+        }
+    }
+
+    /// <summary>Appends concatenated plain token spans to distinct Gemma group-32 slots.
+    /// Each length is positive. Supply up to 512 tokens in total, within session capacity.
+    /// Writes one greedy result per slot without changing the selected sequence.</summary>
+    public void PrefillGreedy(ReadOnlySpan<int> slots, ReadOnlySpan<int> lengths,
+        ReadOnlySpan<int> tokens, Span<int> results)
+    {
+        Check();
+        if (_gemma == null || Profile.Family != Gemma4Unified.Group32 || slots.Length < 1 ||
+            slots.Length > SequenceSlots || lengths.Length != slots.Length || results.Length != slots.Length ||
+            tokens.Length > _gemma.Chunk)
+        {
+            throw new ArgumentException("Expected one length and one result per Gemma slot within the prompt tile.");
+        }
+
+        // Copy metadata before writing any results. The caller can reuse an input span.
+        Span<int> indices = stackalloc int[4];
+        Span<int> positions = stackalloc int[4];
+        Span<int> ends = stackalloc int[4];
+        int total = 0;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            int slot = slots[i], length = lengths[i];
+            if ((uint)slot >= SequenceSlots || slots[..i].Contains(slot) || length < 1 ||
+                length > tokens.Length - total || length > Capacity - _positions[slot])
+            {
+                throw new ArgumentException("Expected distinct slots and nonempty prompts within capacity.");
+            }
+
+            indices[i] = slot;
+            positions[i] = _positions[slot];
+            ends[i] = positions[i] + length;
+            total += length;
+        }
+
+        if (total != tokens.Length)
+        {
+            throw new ArgumentException("The concatenated prompts must match the supplied lengths.");
+        }
+
+        foreach (int token in tokens)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)token, (uint)Profile.Vocabulary, nameof(tokens));
+        }
+
+        _gemma.PrefillGreedy(slots, positions, lengths, tokens, results);
+        for (int i = 0; i < results.Length; i++)
+        {
+            _positions[indices[i]] = ends[i];
+        }
+    }
 
     /// <summary>Loads an immutable converted bundle, optionally pinned by the SHA-256 of ht4.json.
     /// A zero capacity chooses the smaller of the model context and 4096.</summary>
     public DenseSession(string directory, int capacity = 0, string? manifestSha256 = null)
+        : this(directory, capacity, manifestSha256, false)
+    {
+    }
+
+    /// <summary>Loads a converted bundle. For Gemma group-32 weights, fullPrecision disables
+    /// binary16 matrix instructions to compare logits with a float reference.
+    /// Gemma supports one to four independent KV slots at the specified capacity per slot.</summary>
+    public DenseSession(string directory, int capacity, string? manifestSha256, bool fullPrecision, int sequenceSlots = 1)
     {
         Profile = DenseBundle.Open(directory, manifestSha256).Profile;
         var p = Profile;
@@ -56,11 +171,25 @@ public sealed class DenseSession : IDisposable
             throw new ArgumentOutOfRangeException(nameof(capacity));
         }
 
+        if (sequenceSlots is < 1 or > 4 || sequenceSlots > 1 &&
+            (p.Family != Gemma4Unified.Group32 || Capacity < sequenceSlots))
+        {
+            throw new ArgumentOutOfRangeException(nameof(sequenceSlots));
+        }
+
+        _positions = new int[sequenceSlots];
         using var file = new HgnFile(Path.Combine(directory, DenseBundle.Model));
         p.ValidateLayout(file);
         _device = new DeviceSession(dense: true);
         try
         {
+            if (Gemma4Unified.IsGemma(p.Family))
+            {
+                _layers = [];
+                _gemma = new GemmaDecoder(_device, file, p, Capacity, fullPrecision, sequenceSlots);
+                return;
+            }
+
             _embed = _device.Lookup("dense_embed");
             _norm = _device.Lookup("dense_norm");
             _heads = _device.Lookup("dense_heads");
@@ -168,11 +297,96 @@ public sealed class DenseSession : IDisposable
         while (!tokens.IsEmpty)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            int rows = Math.Min(tokens.Length, Chunk);
-            _device.Upload(_tokens, tokens[..rows]);
+            int rows = Math.Min(tokens.Length, _gemma?.Chunk ?? Chunk);
+            Span<float> output = tokens.Length == rows ? logits : [];
+            if (_gemma != null)
+            {
+                _gemma.Forward(tokens[..rows], Position, output);
+            }
+            else
+            {
+                _device.Upload(_tokens, tokens[..rows]);
+                Evaluate(rows, output);
+            }
+
             tokens = tokens[rows..];
-            Evaluate(rows, tokens.IsEmpty ? logits : []);
             Position += rows;
+        }
+    }
+
+    /// <summary>Appends one complete Gemma image, video frame or audio clip in place of its soft tokens.
+    /// Call Forward for the opening marker before this call, then for the closing marker afterwards.
+    /// All patches in one image attend to each other in local layers.</summary>
+    public void ForwardMedia(GemmaMedia media, Span<float> logits, CancellationToken cancellationToken = default)
+    {
+        Check();
+        ArgumentNullException.ThrowIfNull(media);
+        if (_gemma == null)
+        {
+            throw new NotSupportedException("Media inputs require Gemma 4 Unified.");
+        }
+
+        if (media.Count > Capacity - Position || (!logits.IsEmpty && logits.Length != Profile.Vocabulary))
+        {
+            throw new ArgumentException("Expected media within the remaining context and an empty or full logits span.");
+        }
+
+        for (int offset = 0; offset < media.Count;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int rows = Math.Min(media.Count - offset, _gemma.Chunk);
+            _gemma.ForwardMedia(media, offset, rows, Position, offset + rows == media.Count ? logits : []);
+            offset += rows;
+            Position += rows;
+        }
+    }
+
+    /// <summary>Appends text, one media item and trailing text. Include the opening and closing
+    /// media markers in the text, without repeated placeholders. When the three pieces fit one
+    /// tile, only the image rows can attend to future patches of the same image.</summary>
+    public void ForwardMedia(ReadOnlySpan<int> prefix, GemmaMedia media, ReadOnlySpan<int> suffix,
+        Span<float> logits, CancellationToken cancellationToken = default)
+    {
+        Check();
+        ArgumentNullException.ThrowIfNull(media);
+        if (_gemma == null)
+        {
+            throw new NotSupportedException("Media inputs require Gemma 4 Unified.");
+        }
+
+        long count = (long)prefix.Length + media.Count + suffix.Length;
+        if (count > Capacity - Position || (!logits.IsEmpty && logits.Length != Profile.Vocabulary))
+        {
+            throw new ArgumentException("Expected text and media within the remaining context and an empty or full logits span.");
+        }
+
+        foreach (int token in prefix)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)token, (uint)Profile.Vocabulary, nameof(prefix));
+        }
+
+        foreach (int token in suffix)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)token, (uint)Profile.Vocabulary, nameof(suffix));
+        }
+
+        if (count <= _gemma.Chunk && Profile.Family == Gemma4Unified.Group32)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _gemma.ForwardMedia(media, 0, media.Count, Position, logits, prefix, suffix);
+            Position += (int)count;
+            return;
+        }
+
+        if (!prefix.IsEmpty)
+        {
+            Forward(prefix, [], cancellationToken);
+        }
+
+        ForwardMedia(media, suffix.IsEmpty ? logits : [], cancellationToken);
+        if (!suffix.IsEmpty)
+        {
+            Forward(suffix, logits, cancellationToken);
         }
     }
 
@@ -181,9 +395,20 @@ public sealed class DenseSession : IDisposable
         var p = Profile;
         Step Packet(DeviceSpan a, DeviceSpan b, DeviceSpan c, DeviceSpan d = default, DeviceSpan e = default) => new()
         {
-            A = a.Address, B = b.Address, C = c.Address, D = d.Address, E = e.Address,
-            Hidden = p.Hidden, Heads = p.Heads, Kv = p.KvHeads, Dim = p.HeadSize,
-            Position = Position, Capacity = Capacity, Rows = rows, Vocabulary = p.Vocabulary, Epsilon = p.Epsilon,
+            A = a.Address,
+            B = b.Address,
+            C = c.Address,
+            D = d.Address,
+            E = e.Address,
+            Hidden = p.Hidden,
+            Heads = p.Heads,
+            Kv = p.KvHeads,
+            Dim = p.HeadSize,
+            Position = Position,
+            Capacity = Capacity,
+            Rows = rows,
+            Vocabulary = p.Vocabulary,
+            Epsilon = p.Epsilon,
         };
         void Project(Ht4Matrix matrix, DeviceSpan input, DeviceSpan output) =>
             _device.Project(matrix, input, output, _rotated, _partial, Splits, rows: rows);
@@ -226,6 +451,21 @@ public sealed class DenseSession : IDisposable
         }
     }
 
+    /// <summary>Appends tokens and returns the highest-logit token, including end tokens.
+    /// On Gemma this transfers only the winning ID to the host.</summary>
+    public int ForwardGreedy(ReadOnlySpan<int> tokens, CancellationToken cancellationToken = default)
+    {
+        if (_gemma != null)
+        {
+            Forward(tokens, [], cancellationToken);
+            return _gemma.Greedy();
+        }
+
+        var logits = new float[Profile.Vocabulary];
+        Forward(tokens, logits, cancellationToken);
+        return Array.IndexOf(logits, logits.Max());
+    }
+
     /// <summary>Greedy continuation from a new sequence, excluding prompt and end tokens.</summary>
     public int[] Generate(ReadOnlySpan<int> prompt, int maxTokens, CancellationToken cancellationToken = default)
     {
@@ -236,12 +476,12 @@ public sealed class DenseSession : IDisposable
         }
 
         Reset();
-        var logits = new float[Profile.Vocabulary];
+        float[] logits = _gemma == null ? new float[Profile.Vocabulary] : [];
         var output = new int[maxTokens];
         for (int i = 0; i < maxTokens; i++)
         {
             Forward(i == 0 ? prompt : output.AsSpan(i - 1, 1), logits, cancellationToken);
-            int token = Array.IndexOf(logits, logits.Max());
+            int token = _gemma?.Greedy() ?? Array.IndexOf(logits, logits.Max());
             if (Profile.StopIds.Contains(token))
             {
                 return output[..i];

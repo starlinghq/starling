@@ -1,8 +1,12 @@
 # Starlings.Runtime.Cuda
 
+## Gemma 4 12B Unified
+
+[Convert the Google checkpoint and run an image prompt](https://github.com/starlinghq/starling/blob/ai-v0.7.0-preview.3/ai-dotnet/tools/Starlings.Ht4/README.md#gemma-in-an-application) with this package. The experimental group-32 profile supports text, RGB images, mono audio, timestamped video frames and up to four independent KV slots. The BF16-to-HT4 profile uses one slot. Provide your own converted bundle and decoded media.
+
 ## Dense Qwen2, Qwen3 and Llama
 
-[Convert and verify a local checkpoint](https://github.com/starlinghq/starling/blob/ai-v0.7.0-preview.2/ai-dotnet/tools/Starlings.Ht4/README.md). Install this package at `0.7.0-preview.2` and `Starlings.Tokenizers` at `0.3.6`. The same Linux device prerequisites below apply. Required memory depends on the bundle and context. Run this code on one dedicated thread.
+[Convert and verify a local checkpoint](https://github.com/starlinghq/starling/blob/ai-v0.7.0-preview.3/ai-dotnet/tools/Starlings.Ht4/README.md). Install this package at `0.7.0-preview.3` and `Starlings.Tokenizers` at `0.3.6`. The same Linux device prerequisites below apply. Required memory depends on the bundle and context. Run this code on one dedicated thread.
 
 ```csharp
 using Starlings.Runtime.Cuda;
@@ -20,7 +24,7 @@ Console.WriteLine(tokenizer.Decode(session.Generate(prompt, 16), true));
 
 Experimental Qwen4-35B-A3B HT4 text inference in a .NET 10 app on Linux x64. Expose one device to the process. NVIDIA with a CUDA 13 compatible driver and NVRTC 13. NVRTC targets the visible GPU. Full generation needs a card in the 24 GiB class. The 16 GiB 4060 Ti ran the smaller dense models and the Qwen4 device probe. No tensor-core prefill path is claimed.
 
-Install `Starlings.Runtime.Cuda` version `0.7.0-preview.2` and `Starlings.Tokenizers` version `0.3.6` for the text example. Weights and Quantization are exact transitive dependencies. No server, model files or native drivers are bundled.
+Install `Starlings.Runtime.Cuda` version `0.7.0-preview.3` and `Starlings.Tokenizers` version `0.3.6` for the text example. Weights and Quantization are exact transitive dependencies. No server, model files or native drivers are bundled.
 
 ```csharp
 using Starlings.Runtime.Cuda;

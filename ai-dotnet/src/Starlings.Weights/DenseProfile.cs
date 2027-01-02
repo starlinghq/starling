@@ -17,7 +17,9 @@ public sealed record DenseProfile(string Family, int Layers, int Hidden, int Int
     /// <summary>Rejects unsupported geometries before allocating buffers or launching kernels.</summary>
     public void Validate()
     {
-        if (Family is not ("llama" or "qwen2" or "qwen3") || Layers is < 1 or > 256 ||
+        bool gemma = Gemma4Unified.IsGemma(Family);
+        if ((gemma ? this != Gemma4Unified.Profile(Family == Gemma4Unified.Group32, StopIds) :
+            Family is not ("llama" or "qwen2" or "qwen3")) || Layers is < 1 or > 256 ||
             Hidden is < 2 or > 16384 || Hidden % 2 != 0 || Intermediate is < 1 or > 65536 ||
             Heads is < 1 or > 256 || KvHeads < 1 || Heads % KvHeads != 0 ||
             HeadSize is < 2 or > 256 || HeadSize % 2 != 0 || Vocabulary is < 2 or > 524288 ||
@@ -47,28 +49,51 @@ public sealed record DenseProfile(string Family, int Layers, int Hidden, int Int
             string a = root + "self_attn.";
             yield return new(root + "input_layernorm.weight", Hidden);
             yield return new(root + "post_attention_layernorm.weight", Hidden);
+            bool gemma = Gemma4Unified.IsGemma(Family);
+            bool global = gemma && Gemma4Unified.Global(i);
+            int head = global ? 512 : HeadSize;
+            int kv = global ? 1 : KvHeads;
+            if (gemma)
+            {
+                yield return new(root + "pre_feedforward_layernorm.weight", Hidden);
+                yield return new(root + "post_feedforward_layernorm.weight", Hidden);
+                yield return new(root + "layer_scalar", 1);
+            }
+
             foreach (string part in new[] { "q", "k", "v" })
             {
-                int width = (part == "q" ? Heads : KvHeads) * HeadSize;
+                if (global && part == "v")
+                {
+                    continue;
+                }
+
+                int width = (part == "q" ? Heads : kv) * head;
                 yield return new(a + part + "_proj.weight", width, Hidden, true);
                 if (Family == "qwen2")
                 {
                     yield return new(a + part + "_proj.bias", width);
                 }
 
-                if (Family == "qwen3" && part != "v")
+                if ((gemma || Family == "qwen3") && part != "v")
                 {
-                    yield return new(a + part + "_norm.weight", HeadSize);
+                    yield return new(a + part + "_norm.weight", head);
                 }
             }
 
-            yield return new(a + "o_proj.weight", Hidden, Heads * HeadSize, true);
+            yield return new(a + "o_proj.weight", Hidden, Heads * head, true);
             yield return new(root + "mlp.gate_proj.weight", Intermediate, Hidden, true);
             yield return new(root + "mlp.up_proj.weight", Intermediate, Hidden, true);
             yield return new(root + "mlp.down_proj.weight", Hidden, Intermediate, true);
         }
 
         yield return new("model.norm.weight", Hidden);
+        if (Gemma4Unified.IsGemma(Family))
+        {
+            foreach (var t in Gemma4Unified.Media())
+            {
+                yield return t;
+            }
+        }
     }
 
     /// <summary>Checks every name, scale, shape and codec against the execution plan.</summary>
@@ -89,7 +114,12 @@ public sealed record DenseProfile(string Family, int Layers, int Hidden, int Int
 
         foreach (var t in Tensors())
         {
-            if (t.Quantized)
+            if (t.Quantized && Family == Gemma4Unified.Group32)
+            {
+                Require(t.Name, Gemma4Unified.PackedStorage, t.Rows, t.Columns);
+                Require(t.Name + "_scale", 2, t.Rows, t.Columns / 32);
+            }
+            else if (t.Quantized)
             {
                 Require(t.Name, 16, Pad(t.Rows), Pad(t.Columns));
                 Require(t.Name[..^7] + ".suh", 2, Pad(t.Columns));
@@ -97,7 +127,7 @@ public sealed record DenseProfile(string Family, int Layers, int Hidden, int Int
             }
             else if (t.Columns == 0)
             {
-                Require(t.Name, 2, t.Rows);
+                Require(t.Name, t.Rows == 1 ? 1u : 2u, t.Rows);
             }
             else
             {

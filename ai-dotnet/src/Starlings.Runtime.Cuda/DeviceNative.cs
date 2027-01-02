@@ -40,7 +40,10 @@ internal static unsafe partial class DeviceNative
         return Count(out count);
     }
 
-    internal static string Architecture()
+    internal static string Architecture() =>
+        FormattableString.Invariant($"--gpu-architecture=sm_{ComputeCapability()}");
+
+    internal static int ComputeCapability()
     {
         Check(Init(0));
         Check(Capability(out int major, out int minor, 0));
@@ -49,7 +52,7 @@ internal static unsafe partial class DeviceNative
             throw new PlatformNotSupportedException("CUDA HT4 requires SM 80 or newer.");
         }
 
-        return FormattableString.Invariant($"--gpu-architecture=sm_{major}{minor}");
+        return (major * 10) + minor;
     }
 
     internal static void AcquireDevice()

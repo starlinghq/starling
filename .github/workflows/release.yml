@@ -64,7 +64,7 @@ jobs:
           HT4: ${{ inputs.ht4 }}
         run: |
           project=Starlings.Models.E5
-          if [[ "$GITHUB_REF_NAME" == ai-v0.7.0-preview.2 || "$HT4" == true ]]; then
+          if [[ "$GITHUB_REF_NAME" == ai-v0.7.0-preview.3 || "$HT4" == true ]]; then
             project=Starlings.Weights
           fi
           version="$(dotnet msbuild "ai-dotnet/src/$project" -getProperty:Version)"
@@ -88,10 +88,10 @@ jobs:
       # Pack, nuspec checks, local-feed push and clean consumers outside the checkout; the e5 tokenizer.json is
       # downloaded from the Hub and matched against the fixtures. --no-model skips the 470 MB model download.
       - name: HT4 package and isolated consumer drill
-        if: steps.version.outputs.version == '0.7.0-preview.2'
+        if: steps.version.outputs.version == '0.7.0-preview.3'
         run: |
           dotnet test --project ai-dotnet/tests/Starlings.Quantization.Tests -c Release
-          python3 -I tools/release-drill/ht4/packages.py pack 0.7.0-preview.2 "$GITHUB_SHA" packages
+          python3 -I tools/release-drill/ht4/packages.py pack 0.7.0-preview.3 "$GITHUB_SHA" packages
       - name: CPU release drill
         if: steps.version.outputs.version == '0.6.0'
         run: tools/release-drill-ai.sh --no-model
@@ -100,7 +100,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if [[ "$VERSION" == 0.7.0-preview.2 ]]; then
+          if [[ "$VERSION" == 0.7.0-preview.3 ]]; then
             python3 -I tools/release-drill/ht4/packages.py verify "$VERSION" "$GITHUB_SHA" packages > SHA256SUMS
           else
             python3 -I tools/release-drill/rc-consumer/packages.py select "$VERSION" "$GITHUB_SHA" artifacts/release-drill-ai packages > SHA256SUMS
@@ -139,7 +139,7 @@ jobs:
           EXPECTED: ${{ needs.candidate.outputs.digest }}
         run: |
           drill=rc-consumer
-          if [[ "$VERSION" == 0.7.0-preview.2 ]]; then drill=ht4; fi
+          if [[ "$VERSION" == 0.7.0-preview.3 ]]; then drill=ht4; fi
           python3 -I "tools/release-drill/$drill/packages.py" verify "$VERSION" "$GITHUB_SHA" packages > SHA256SUMS
           [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
           echo "$EXPECTED  SHA256SUMS" | sha256sum -c -
@@ -155,7 +155,7 @@ jobs:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
           case "$VERSION" in
-            0.7.0-preview.2)
+            0.7.0-preview.3)
               ids=(Starlings.Weights Starlings.Quantization Starlings.Runtime.Rocm Starlings.Runtime.Cuda) ;;
             0.6.0)
               ids=(Starlings.Acquisition Starlings.Runtime.Onnx Starlings.Models.Abstractions

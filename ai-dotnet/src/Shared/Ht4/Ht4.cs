@@ -139,29 +139,53 @@ internal sealed unsafe partial class DeviceSession
         // loader has checked that the two shared left scales are identical.
         Enqueue(_routeScale, 5, (uint)rows, new Qwen4.Step
         {
-            A = logits.Address, B = selected.Address, C = weights.Address, D = input.Address,
-            E = sharedScale.Address, F = scale.Address, G = gate.Left.Address, H = rotated.Address,
-            I = sharedGate.Left.Address, J = shared.Address,
+            A = logits.Address,
+            B = selected.Address,
+            C = weights.Address,
+            D = input.Address,
+            E = sharedScale.Address,
+            F = scale.Address,
+            G = gate.Left.Address,
+            H = rotated.Address,
+            I = sharedGate.Left.Address,
+            J = shared.Address,
         });
         Enqueue(rows >= 8 ? _promptPlan : rows > 4 ? _windowPlan : _bundle, 1, 1,
             new Qwen4.Step { A = selected.Address, B = groups.Address, T = rows });
 
         var p = new Ht4Params
         {
-            Rows = rows, Packed = gate.Packed.Address, Experts = selected.Address, Groups = groups.Address,
-            Rotated = rotated.Address, Partial = partial.Address, Right = gate.Right.Address, Left = down.Left.Address,
-            Count = 256, K = 2048, N = 1024, Splits = 8, Active = 8, GateUp = 1,
+            Rows = rows,
+            Packed = gate.Packed.Address,
+            Experts = selected.Address,
+            Groups = groups.Address,
+            Rotated = rotated.Address,
+            Partial = partial.Address,
+            Right = gate.Right.Address,
+            Left = down.Left.Address,
+            Count = 256,
+            K = 2048,
+            N = 1024,
+            Splits = 8,
+            Active = 8,
+            GateUp = 1,
         };
         uint routes = (uint)(rows * 8);
         uint planes = routes + (uint)(rows + 3) / 4;
         Enqueue(_htGateGrid, 8, 8, new ExpertGrid
         {
-            P = p, Gate = sharedGate.Packed.Address, Up = sharedUp.Packed.Address, Shared = shared.Address,
+            P = p,
+            Gate = sharedGate.Packed.Address,
+            Up = sharedUp.Packed.Address,
+            Shared = shared.Address,
         }, planes, block: 128);
         Enqueue(_htGateBoth, (uint)(rows * 4 + ((rows + 1) / 2)), 1, new ExpertActivation
         {
-            P = p, DownLeft = sharedDown.Left.Address, GateRight = sharedGate.Right.Address,
-            UpRight = sharedUp.Right.Address, Shared = shared.Address,
+            P = p,
+            DownLeft = sharedDown.Left.Address,
+            GateRight = sharedGate.Right.Address,
+            UpRight = sharedUp.Right.Address,
+            Shared = shared.Address,
         });
         p.Packed = down.Packed.Address;
         p.Right = down.Right.Address;
@@ -172,13 +196,20 @@ internal sealed unsafe partial class DeviceSession
         p.Splits = 4;
         Enqueue(_htDownGrid, 16, 4, new ExpertGrid
         {
-            P = p, Gate = sharedDown.Packed.Address, Shared = shared.Address,
+            P = p,
+            Gate = sharedDown.Packed.Address,
+            Shared = shared.Address,
         }, planes, block: 128);
         Enqueue(_finishExperts, 16, (uint)rows, new Qwen4.Step
         {
-            A = partial.Address, B = weights.Address, C = partial.Address + (rows * 8 * 8192 * sizeof(float)),
-            D = scale.Address, G = selected.Address, H = down.Right.Address,
-            E = result.Address, F = sharedDown.Right.Address,
+            A = partial.Address,
+            B = weights.Address,
+            C = partial.Address + (rows * 8 * 8192 * sizeof(float)),
+            D = scale.Address,
+            G = selected.Address,
+            H = down.Right.Address,
+            E = result.Address,
+            F = sharedDown.Right.Address,
         });
     }
 
@@ -216,7 +247,12 @@ internal sealed unsafe partial class DeviceSession
         Need(matrix.Left, DType.U8, 4096 * 2);
         Enqueue(_deltaRotate, 32, (uint)rows, new Qwen4.Step
         {
-            A = values.Address, B = norm.Address, C = rotated.Address, D = z.Address, E = matrix.Left.Address, X = 128,
+            A = values.Address,
+            B = norm.Address,
+            C = rotated.Address,
+            D = z.Address,
+            E = matrix.Left.Address,
+            X = 128,
         });
         ProjectCore(matrix, default, result, rotated, partial, 8, default, 1, rows, default, false, consume: true);
     }
@@ -228,7 +264,7 @@ internal sealed unsafe partial class DeviceSession
         CheckOwner();
         int k = matrix.K, n = matrix.N, count = matrix.Experts;
         if (k <= 0 || k % 128 != 0 || n <= 0 || n % 128 != 0 || active < 1 || active > count
-            || rows < 1 || rows > (tiles ? Qwen4Assets.TileLimit : Qwen4.Chunk) || (long)rows * active > 65535 || splits < 1 || splits > Math.Min(k / 16, 64)
+            || rows < 1 || rows > (tiles ? Qwen4Assets.TileLimit : count == 1 ? Math.Max(280, Qwen4.Chunk) : Qwen4.Chunk) || (long)rows * active > 65535 || splits < 1 || splits > Math.Min(k / 16, 64)
             || (matrix.GateUp && (k != 2048 || n != 1024)))
         {
             throw new ArgumentException("Unsupported HT4 geometry.");
@@ -272,9 +308,22 @@ internal sealed unsafe partial class DeviceSession
 
         var p = new Ht4Params
         {
-            Input = input.Address, Packed = matrix.Packed.Address, Left = matrix.Left.Address, Right = matrix.Right.Address,
-            Experts = selected.Address, Rotated = rotated.Address, Partial = partial.Address, Output = output.Address,
-            K = k, N = n, Splits = splits, GateUp = matrix.GateUp ? 1 : 0, Count = count, Active = active, Groups = groups.Address, Rows = rows,
+            Input = input.Address,
+            Packed = matrix.Packed.Address,
+            Left = matrix.Left.Address,
+            Right = matrix.Right.Address,
+            Experts = selected.Address,
+            Rotated = rotated.Address,
+            Partial = partial.Address,
+            Output = output.Address,
+            K = k,
+            N = n,
+            Splits = splits,
+            GateUp = matrix.GateUp ? 1 : 0,
+            Count = count,
+            Active = active,
+            Groups = groups.Address,
+            Rows = rows,
             // The draft can project a prefix of a larger interleaved vocabulary.
             // Every input tile still advances by the physical band count.
             Bands = matrix.InterleavedBands ? checked((int)(matrix.Packed.Length / ((ulong)k * 64 * (uint)count))) : 0,
@@ -371,14 +420,26 @@ internal sealed unsafe partial class DeviceSession
         Need(partial, DType.F32, (ulong)n * (uint)rows * 8);
         packet.P = new Ht4Params
         {
-            Input = input.Address, Left = a.Left.Address, Rotated = rotated.Address, Partial = partial.Address,
-            K = 2048, N = n, Splits = 8, Count = 1, Active = 1, Rows = rows,
+            Input = input.Address,
+            Left = a.Left.Address,
+            Rotated = rotated.Address,
+            Partial = partial.Address,
+            K = 2048,
+            N = n,
+            Splits = 8,
+            Count = 1,
+            Active = 1,
+            Rows = rows,
         };
         Need(normalized, DType.F32, (ulong)rows * 8192);
         Need(gate, DType.F32, (ulong)rows * 8192);
         Enqueue(_mixRotate, 2, (uint)rows, new Qwen4.Step
         {
-            A = normalized.Address, B = gate.Address, C = input.Address, D = a.Left.Address, E = rotated.Address,
+            A = normalized.Address,
+            B = gate.Address,
+            C = input.Address,
+            D = a.Left.Address,
+            E = rotated.Address,
         });
         Enqueue(_htJoint[rows - 2], (uint)n / 128, 8, packet, block: 128);
         Enqueue(_htScatter, (uint)(n + 1023L) / 1024, (uint)rows, packet);

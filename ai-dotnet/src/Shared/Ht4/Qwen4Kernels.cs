@@ -37,6 +37,12 @@ public static class Qwen4Kernels
         {
             using var decoder = new StreamReader(typeof(DeviceSession).Assembly.GetManifestResourceStream("dense.hip")!);
             code += "\n" + decoder.ReadToEnd();
+            using var gemma = new StreamReader(typeof(DeviceSession).Assembly.GetManifestResourceStream("gemma.hip")!);
+            code += "\n" + gemma.ReadToEnd();
+            using var i4 = new StreamReader(typeof(DeviceSession).Assembly.GetManifestResourceStream("gemma_i4.hip")!);
+            code += "\n" + i4.ReadToEnd();
+            using var prompt = new StreamReader(typeof(DeviceSession).Assembly.GetManifestResourceStream("gemma_prompt.hip")!);
+            code += "\n" + prompt.ReadToEnd();
         }
 
         CheckCompiler(CreateProgram(out nint program, code, Resource, 0, 0, 0));

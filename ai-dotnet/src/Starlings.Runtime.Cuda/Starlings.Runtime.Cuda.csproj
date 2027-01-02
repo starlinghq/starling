@@ -2,8 +2,8 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <VersionPrefix>0.7.0</VersionPrefix>
-    <VersionSuffix>preview.2</VersionSuffix>
-    <PackageReleaseNotes>https://github.com/starlinghq/starling/blob/main/docs/releases/ai-0.7.0-preview.2.md</PackageReleaseNotes>
+    <VersionSuffix>preview.3</VersionSuffix>
+    <PackageReleaseNotes>https://github.com/starlinghq/starling/blob/main/docs/releases/ai-0.7.0-preview.3.md</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DefineConstants>$(DefineConstants);STARLINGS_CUDA</DefineConstants>
     <Description>Experimental. NVIDIA CUDA in-process dense and Qwen4 HT4 execution. No model weights or native runtimes included.</Description>
