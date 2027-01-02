@@ -100,7 +100,7 @@ For audio, use `GemmaMedia.Audio` with mono float samples at 16 kHz, at most 30 
 
 The group-32 runtime uses binary16 matrix inputs and KV storage with float accumulation. It checks every value before using an optional compact representation for the tied embedding. If any value fails to round-trip, the whole table stays in binary16. To compare against float operations, use `new DenseSession(path, capacity, manifestSha256, fullPrecision: true)`. This disables the accelerated group-32 path and doubles the KV bytes per position. It cannot restore information already lost during training or conversion.
 
-For up to four independent group-32 sessions sharing weights, pass `sequenceSlots: 4` with `fullPrecision: false`. Use `SelectSequence(i)`, reset and prefill each slot, then call `DecodeGreedy(slots, tokenIds, answers)` with one token for each distinct live slot. Positions may differ. All operations stay on the owning thread. The caller handles stop tokens, scheduling, and admission.
+For up to four independent group-32 sessions sharing weights, pass `sequenceSlots: 4` with `fullPrecision: false`. Use `SelectSequence(i)`, reset and prefill each slot, then call `DecodeGreedy(slots, tokenIds, answers)` with one token for each distinct live slot. Positions may differ. For short prompts, `PrefillGreedy(slots, lengths, tokens, answers)` accepts one positive length per slot and the concatenated token spans, up to 512 tokens in total within session capacity. Each query only reads its own slot. Keep longer histories on the tiled single-sequence prefill path. All operations stay on the owning thread. The caller handles stop tokens, scheduling, and admission.
 
 ## 4. Measure fidelity
 

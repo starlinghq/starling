@@ -58,7 +58,7 @@ internal sealed partial class GemmaDecoder
 #if STARLINGS_CUDA
     private readonly nint _gatePrompt, _downPrompt;
 #endif
-    private readonly nint _argmax, _group;
+    private readonly nint _argmax, _group, _gather, _normDecode;
     private readonly DeviceSpan _winners, _maxima, _ids, _sequences;
     private readonly nint _batchLogits, _q4Four, _quick;
     internal int Selected { get; set; }
@@ -84,10 +84,12 @@ internal sealed partial class GemmaDecoder
         _q4Four = device.Lookup("gemma_q4_four");
         _winners = device.Allocate((ulong)slots * 256, DType.I32);
         _ids = device.Allocate((ulong)slots, DType.I32);
-        _sequences = device.Allocate((ulong)slots * 2, DType.I32);
+        _sequences = device.Allocate((ulong)(Chunk * 2 + slots), DType.I32);
+        _gather = device.Lookup("gemma_gather");
         _maxima = Float(256 * slots);
         _embed = device.Lookup("gemma_embed");
         _norm = device.Lookup("gemma_norm");
+        _normDecode = device.Lookup("gemma_norm_decode");
         _heads = device.Lookup("gemma_heads");
         _attention = device.Lookup("gemma_attention");
         _segment = device.Lookup("gemma_segment_attention");
@@ -376,7 +378,43 @@ internal sealed partial class GemmaDecoder
         ReadGreedy(results);
     }
 
-    internal void Forward(ReadOnlySpan<int> tokens, int position, Span<float> logits, bool decode = false)
+    internal void PrefillGreedy(ReadOnlySpan<int> slots, ReadOnlySpan<int> positions, ReadOnlySpan<int> lengths,
+        ReadOnlySpan<int> tokens, Span<int> results)
+    {
+        int count = tokens.Length, row = 0;
+        Span<int> info = stackalloc int[(count * 2) + slots.Length];
+        for (int i = 0; i < slots.Length; i++)
+        {
+            for (int j = 0; j < lengths[i]; j++)
+            {
+                info[row * 2] = positions[i] + j;
+                info[(row * 2) + 1] = slots[i];
+                row++;
+            }
+
+            info[(count * 2) + i] = row - 1;
+        }
+
+        _device.Upload<int>(_sequences, info);
+        Forward(tokens, 0, [], prefill: true);
+        _device.Enqueue(_gather, Hidden / 256, (uint)slots.Length, new Step
+        {
+            A = _input.Address,
+            D = _state.Address,
+            Sequences = _sequences.Address + (count * 2 * sizeof(int)),
+        });
+        _device.Enqueue(_batchLogits, Vocabulary / 8, 1, new Step
+        {
+            A = _state.Address,
+            B = _embedding.Address,
+            C = _result.Address,
+            Rows = slots.Length,
+            Width = Hidden,
+        });
+        ReadGreedy(results);
+    }
+
+    internal void Forward(ReadOnlySpan<int> tokens, int position, Span<float> logits, bool decode = false, bool prefill = false)
     {
         int rows = tokens.Length;
         var step = new Step { Width = Hidden, Rows = rows, Position = position };
@@ -386,10 +424,10 @@ internal sealed partial class GemmaDecoder
         step.C = _state.Address;
         _device.Enqueue(_embed, Hidden / 256, (uint)rows, step);
 
-        Evaluate(rows, position, false, logits, decode);
+        Evaluate(rows, position, false, logits, decode, prefill);
     }
 
-    private void Evaluate(int rows, int position, bool image, Span<float> logits, bool decode = false)
+    private void Evaluate(int rows, int position, bool image, Span<float> logits, bool decode = false, bool prefill = false)
     {
 #if STARLINGS_CUDA
         int compact = _cacheBytes == sizeof(ushort) && rows <= 4 ? 1 : 0;
@@ -402,12 +440,13 @@ internal sealed partial class GemmaDecoder
             Rows = rows,
             Position = position,
             Image = image ? 1 : 0,
-            Sequences = decode ? _sequences.Address : 0,
+            Sequences = decode || prefill ? _sequences.Address : 0,
             Compact = compact,
         };
         void Normalize(DeviceSpan before, DeviceSpan after = default, DeviceSpan scalar = default)
         {
-            _device.Enqueue(_norm, (uint)rows, 1, new Step
+            nint kernel = rows <= 4 && after.Address != 0 ? _normDecode : _norm;
+            _device.Enqueue(kernel, (uint)rows, 1, new Step
             {
                 A = _state.Address,
                 B = before.Address,
@@ -430,7 +469,7 @@ internal sealed partial class GemmaDecoder
             step.Capacity = layer.Global ? _capacity : _local;
             ProjectGroup(rows, layer.Query, _q, layer.Key, _k, layer.Value, layer.Global ? default : _v);
 
-            nint offset = decode ? 0 : (nint)Selected * step.Capacity * step.Kv * step.Dim * _cacheBytes;
+            nint offset = decode || prefill ? 0 : (nint)Selected * step.Capacity * step.Kv * step.Dim * _cacheBytes;
             step.A = _q.Address;
             step.B = layer.QueryNorm.Address;
             step.C = (layer.Global ? _globalFreq : _localFreq).Address;
@@ -449,7 +488,17 @@ internal sealed partial class GemmaDecoder
             step.C = layer.Values.Address + offset;
             step.D = _mixed.Address;
             step.E = _scores.Address;
-            Attend(step);
+            if (prefill)
+            {
+                // Rows in one packed tile can belong to unrelated conversations.
+                // Each query reads only its own slot and causal history.
+                _device.Enqueue(_attention, Heads, (uint)rows, step);
+            }
+            else
+            {
+                Attend(step);
+            }
+
             Project(layer.Output, _mixed, _residual, rows, decode);
             Normalize(layer.BeforeMlp, layer.After);
 #if STARLINGS_CUDA

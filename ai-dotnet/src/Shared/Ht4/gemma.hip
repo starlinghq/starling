@@ -65,6 +65,50 @@ extern "C" __global__ void gemma_norm(GemmaStep p) {
     }
 }
 
+// Preserve the two-stage warp reduction order. Each warp can finish
+// the last eight terms independently, with distinct scratch for each sum.
+__device__ inline float gemma_norm_sum(float x, float* s) {
+    float v=wave_sum(x);
+    if(!(threadIdx.x%32))s[threadIdx.x/32]=v;
+    __syncthreads();
+    return ((s[0]+s[4])+(s[2]+s[6]))+((s[1]+s[5])+(s[3]+s[7]));
+}
+
+// In decode only a few blocks run. Issue the four independent reads
+// together and keep them live until the normalization factors are ready.
+extern "C" __global__ void gemma_norm_decode(GemmaStep p){
+    __shared__ float s[16];
+    unsigned base=blockIdx.x*3840, tid=threadIdx.x;
+    float x[15], residual[15], weight[15], before[15];
+    float sum=0.f;
+    float scalar=p.f ? *p.f : 1.f;
+    #pragma unroll
+    for(unsigned j=0;j<15;j++){
+        unsigned k=j*256+tid;
+        residual[j]=p.a[base+k];
+        weight[j]=load_value<2>(p.e,k);
+        before[j]=load_value<2>(p.b,k);
+        x[j]=p.d[base+k];
+    }
+    #pragma unroll
+    for(unsigned j=0;j<15;j++)sum=fmaf(x[j],x[j],sum);
+    float inv=rsqrtf(gemma_norm_sum(sum,s)/3840.f+1e-6f);
+    sum=0.f;
+    #pragma unroll
+    for(unsigned j=0;j<15;j++){
+        unsigned k=j*256+tid;
+        x[j]=scalar*fmaf(x[j]*inv,weight[j],residual[j]);
+        p.a[base+k]=x[j];
+        sum=fmaf(x[j],x[j],sum);
+    }
+    inv=rsqrtf(gemma_norm_sum(sum,s+8)/3840.f+1e-6f);
+    #pragma unroll
+    for(unsigned j=0;j<15;j++){
+        unsigned k=j*256+tid;
+        gemma_store(p.c,base+k,x[j]*inv*before[j],p.compact);
+    }
+}
+
 // Work on split-half pairs. On global layers K and V share the raw
 // projection. Values have neither a learned RMS weight nor position rotation.
 struct GemmaHeads {
@@ -117,10 +161,11 @@ extern "C" __global__ void gemma_heads(GemmaHeads args) {
 
 template<unsigned Dim,unsigned Cache> __device__ void gemma_attend(GemmaStep p, float* sums, float* peaks) {
     unsigned h=blockIdx.x, row=blockIdx.y, tid=threadIdx.x, lane=tid&31;
-    unsigned pos=p.position+row;
+    unsigned pos=p.sequences ? p.sequences[2*row] : p.position+row;
+    unsigned slot=p.sequences ? p.sequences[2*row+1] : 0;
     unsigned first=(Dim==256 && pos>=1024) ? pos-1023 : 0;
     unsigned last=(Dim==256 && p.image) ? p.position+p.rows : pos+1;
-    unsigned width=p.kv*Dim, off=(h/(16/p.kv))*Dim;
+    unsigned width=p.kv*Dim, off=slot*p.capacity*width+(h/(16/p.kv))*Dim;
     unsigned query=(row*16+h)*Dim;
     float* score=p.e+(row*16+h)*p.capacity;
     float top=-__builtin_inff();
@@ -156,7 +201,7 @@ template<unsigned Dim,unsigned Cache> __device__ void gemma_attend(GemmaStep p, 
         x=fmaf(s,load_value<Cache>(p.c,addr),x);
         if constexpr(Dim==512) y=fmaf(s,load_value<Cache>(p.c,addr+256),y);
         addr+=width;
-        if(addr>=p.capacity*width) addr-=p.capacity*width;
+        if(addr>=(slot+1)*p.capacity*width) addr-=p.capacity*width;
     }
     gemma_store(p.d,query+tid,x*inv,p.compact);
     if constexpr(Dim==512) gemma_store(p.d,query+tid+256,y*inv,p.compact);
@@ -170,6 +215,12 @@ extern "C" __global__ void gemma_attention(GemmaStep p) {
         if(p.dim==256) gemma_attend<256,1>(p,sums,peaks);
         else gemma_attend<512,1>(p,sums,peaks);
     }
+}
+
+// Only the last row of each packed prompt is needed for generation.
+extern "C" __global__ void gemma_gather(GemmaStep p) {
+    unsigned row=blockIdx.y;
+    p.d[row*3840+ix()]=p.a[p.sequences[row]*3840+ix()];
 }
 
 extern "C" __global__ void gemma_geglu(GemmaStep p) {

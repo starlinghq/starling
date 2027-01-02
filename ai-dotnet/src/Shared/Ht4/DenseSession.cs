@@ -100,6 +100,57 @@ public sealed class DenseSession : IDisposable
         }
     }
 
+    /// <summary>Appends concatenated plain token spans to distinct Gemma group-32 slots.
+    /// Each length is positive. Supply up to 512 tokens in total, within session capacity.
+    /// Writes one greedy result per slot without changing the selected sequence.</summary>
+    public void PrefillGreedy(ReadOnlySpan<int> slots, ReadOnlySpan<int> lengths,
+        ReadOnlySpan<int> tokens, Span<int> results)
+    {
+        Check();
+        if (_gemma == null || Profile.Family != Gemma4Unified.Group32 || slots.Length < 1 ||
+            slots.Length > SequenceSlots || lengths.Length != slots.Length || results.Length != slots.Length ||
+            tokens.Length > _gemma.Chunk)
+        {
+            throw new ArgumentException("Expected one length and one result per Gemma slot within the prompt tile.");
+        }
+
+        // Copy metadata before writing any results. The caller can reuse an input span.
+        Span<int> indices = stackalloc int[4];
+        Span<int> positions = stackalloc int[4];
+        Span<int> ends = stackalloc int[4];
+        int total = 0;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            int slot = slots[i], length = lengths[i];
+            if ((uint)slot >= SequenceSlots || slots[..i].Contains(slot) || length < 1 ||
+                length > tokens.Length - total || length > Capacity - _positions[slot])
+            {
+                throw new ArgumentException("Expected distinct slots and nonempty prompts within capacity.");
+            }
+
+            indices[i] = slot;
+            positions[i] = _positions[slot];
+            ends[i] = positions[i] + length;
+            total += length;
+        }
+
+        if (total != tokens.Length)
+        {
+            throw new ArgumentException("The concatenated prompts must match the supplied lengths.");
+        }
+
+        foreach (int token in tokens)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)token, (uint)Profile.Vocabulary, nameof(tokens));
+        }
+
+        _gemma.PrefillGreedy(slots, positions, lengths, tokens, results);
+        for (int i = 0; i < results.Length; i++)
+        {
+            _positions[indices[i]] = ends[i];
+        }
+    }
+
     /// <summary>Loads an immutable converted bundle, optionally pinned by the SHA-256 of ht4.json.
     /// A zero capacity chooses the smaller of the model context and 4096.</summary>
     public DenseSession(string directory, int capacity = 0, string? manifestSha256 = null)
