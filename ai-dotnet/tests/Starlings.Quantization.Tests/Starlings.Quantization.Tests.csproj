@@ -6,6 +6,7 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <Using Include="Xunit" />
+    <ProjectReference Include="../../tools/Starlings.Ht4/Starlings.Ht4.csproj" />
     <ProjectReference Include="../../src/Starlings.Runtime.Cuda/Starlings.Runtime.Cuda.csproj" />
     <ProjectReference Include="../../src/Starlings.Runtime.Rocm/Starlings.Runtime.Rocm.csproj" />
   </ItemGroup>

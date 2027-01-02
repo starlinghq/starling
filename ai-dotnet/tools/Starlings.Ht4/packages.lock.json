@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "Starlings.Tokenizers": {
+        "type": "Direct",
+        "requested": "[0.3.6, 0.3.6]",
+        "resolved": "0.3.6",
+        "contentHash": "dNUaUK+g7xop4cM4ZcN2YSZP9c4dHhpenjEwcQfUf0zNGqJE28F28shgU3pDb3LkxpYqqyOyzG19hcWmFJtjQg=="
+      },
+      "starlings.quantization": {
+        "type": "Project"
+      },
+      "starlings.runtime.cuda": {
+        "type": "Project",
+        "dependencies": {
+          "Starlings.Quantization": "[0.7.0-preview.2, )",
+          "Starlings.Weights": "[0.7.0-preview.2, )"
+        }
+      },
+      "starlings.runtime.rocm": {
+        "type": "Project",
+        "dependencies": {
+          "Starlings.Quantization": "[0.7.0-preview.2, )",
+          "Starlings.Weights": "[0.7.0-preview.2, )"
+        }
+      },
+      "starlings.weights": {
+        "type": "Project"
+      }
+    }
+  }
+}

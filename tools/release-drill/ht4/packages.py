@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-VERSION = "0.7.0-preview.1"
+VERSION = "0.7.0-preview.2"
 BASE = ("Starlings.Weights", "Starlings.Quantization")
 PACKAGES = (*BASE, "Starlings.Runtime.Rocm", "Starlings.Runtime.Cuda")
 
@@ -99,6 +99,9 @@ using Starlings.Weights;
 using {runtime};
 System.Console.WriteLine(typeof(HgnFile).AssemblyQualifiedName);
 System.Console.WriteLine(typeof(Qwen4Session).AssemblyQualifiedName);
+System.Console.WriteLine(typeof(DenseSession).AssemblyQualifiedName);
+System.Console.WriteLine(typeof(DenseBundle).AssemblyQualifiedName);
+System.Console.WriteLine(Ht4Encoder.Encode(new float[128 * 128], 128, 128).Packed.Length);
 Ht4.Decode(new byte[128], new float[256]);
 """)
             subprocess.run(

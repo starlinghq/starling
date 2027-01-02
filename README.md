@@ -20,7 +20,7 @@ Starling packages open models as ordinary NuGet libraries: embeddings, entity ex
 
 ## Qwen4 on your GPU
 
-The [experimental HT4 preview](docs/releases/ai-0.7.0-preview.1.md) runs Qwen4 text inference directly in a .NET 10 process on Linux x64. Choose the [Strix Halo](ai-dotnet/src/Starlings.Runtime.Rocm/README.md) or [NVIDIA](ai-dotnet/src/Starlings.Runtime.Cuda/README.md) example. Both use the same [HGN reader](ai-dotnet/src/Starlings.Weights/README.md) and [HT4 operations](ai-dotnet/src/Starlings.Quantization/README.md). [Roost](https://github.com/starlinghq/roost) adds an inference service for applications that need an HTTP endpoint.
+The [experimental HT4 preview](docs/releases/ai-0.7.0-preview.2.md) runs Qwen4 and [converts local Qwen2, Qwen3 and Llama checkpoints](ai-dotnet/tools/Starlings.Ht4/README.md) for text inference directly in a .NET 10 process on Linux x64. Choose the [Strix Halo](ai-dotnet/src/Starlings.Runtime.Rocm/README.md) or [NVIDIA](ai-dotnet/src/Starlings.Runtime.Cuda/README.md) example. Both use the same [HGN reader](ai-dotnet/src/Starlings.Weights/README.md) and [HT4 operations](ai-dotnet/src/Starlings.Quantization/README.md). [Roost](https://github.com/starlinghq/roost) adds an inference service for applications that need an HTTP endpoint.
 
 ## What you can build
 

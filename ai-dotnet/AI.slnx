@@ -95,6 +95,7 @@
     <Project Path="tools/Starlings.Acquisition.Tool/Starlings.Acquisition.Tool.csproj" />
     <Project Path="tools/Starlings.Fidelity.Tool/Starlings.Fidelity.Tool.csproj" />
     <Project Path="tools/Starlings.Qwen35.Fidelity/Starlings.Qwen35.Fidelity.csproj" />
+    <Project Path="tools/Starlings.Ht4/Starlings.Ht4.csproj" />
     <Project Path="tools/Starlings.Qwen4.Chat/Starlings.Qwen4.Chat.csproj" />
     <Project Path="tools/Starlings.Soak.Tool/Starlings.Soak.Tool.csproj" />
     <Project Path="tools/Starlings.Guardrails.Eval.Tool/Starlings.Guardrails.Eval.Tool.csproj" />
