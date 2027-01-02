@@ -56,6 +56,7 @@ internal sealed partial class GemmaDecoder
     }
 
 #if STARLINGS_CUDA
+    private readonly uint _outputBlocks;
     private readonly nint _gatePrompt, _gateShort, _downPrompt, _qkvPrompt, _outputPrompt;
 #endif
     private readonly nint _argmax, _group, _gather, _normDecode;
@@ -103,12 +104,16 @@ internal sealed partial class GemmaDecoder
         _tiles = device.Lookup("gemma_q4_tiles");
         _packX = device.Lookup("gemma_pack_x");
 #if STARLINGS_CUDA
-        _window = DeviceNative.IsSm89() ? device.Lookup("gemma_prompt_window") : 0;
+        int capability = DeviceNative.ComputeCapability();
+        _window = capability == 89 ? device.Lookup("gemma_prompt_window") : 0;
         _gatePrompt = device.Lookup("gemma_gate_prompt");
         _gateShort = device.Lookup("gemma_gate_short");
         _downPrompt = device.Lookup("gemma_down_prompt");
         _qkvPrompt = device.Lookup("gemma_qkv_prompt");
-        _outputPrompt = device.Lookup("gemma_output_prompt");
+        // The 128-column tile spreads short output grids across more
+        // multiprocessors on SM86. Keep the 192-column tile on SM89.
+        _outputBlocks = capability == 86 ? Hidden / 128u : Hidden / 192u;
+        _outputPrompt = capability == 86 ? _qkvPrompt : device.Lookup("gemma_output_prompt");
 #endif
         var pack = device.Lookup("gemma_pack");
         _packedInput = group32 ? device.Allocate((ulong)(RoundTile(Chunk) * Mlp), DType.F16) : default;
@@ -295,7 +300,7 @@ internal sealed partial class GemmaDecoder
         {
             if (matrix.N == Hidden)
             {
-                _device.Enqueue(_outputPrompt, Hidden / 192, (uint)RoundTile(rows) / 64, step, block: 128);
+                _device.Enqueue(_outputPrompt, _outputBlocks, (uint)RoundTile(rows) / 64, step, block: 128);
             }
             else
             {
@@ -585,7 +590,7 @@ internal sealed partial class GemmaDecoder
             Width = Hidden,
             Outputs = Mlp,
         }, block: 128);
-        _device.Enqueue(narrow ? _outputPrompt : _downPrompt, narrow ? Hidden / 192u : Hidden / 96u, tiles, new Step
+        _device.Enqueue(narrow ? _outputPrompt : _downPrompt, narrow ? _outputBlocks : Hidden / 96u, tiles, new Step
         {
             B = layer.Down.Weights.Address,
             C = layer.Down.Scale.Address,
