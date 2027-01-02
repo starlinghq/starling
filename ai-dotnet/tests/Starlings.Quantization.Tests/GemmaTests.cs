@@ -91,6 +91,7 @@ public sealed class GemmaTests
         rgb[(48 * 3) + 1] = 255;
         rgb[(48 * 3 * W) + 2] = 255;
         var image = GemmaMedia.Image(rgb, W, H);
+        Assert.Equal(image.Render(), GemmaMedia.RenderImage(W, H));
         Assert.Equal(20, image.Columns);
         Assert.Equal(280, image.Count);
         Assert.Equal(1f, image.Features[0]);
@@ -99,9 +100,12 @@ public sealed class GemmaTests
         Assert.StartsWith("<|image><|image|>", image.Render(), StringComparison.Ordinal);
         Assert.EndsWith("<|image|><image|>", image.Render(), StringComparison.Ordinal);
         var video = GemmaMedia.VideoFrame(rgb, W, H, TimeSpan.FromMilliseconds(62501));
+        Assert.Equal(video.Render(), GemmaMedia.RenderImage(W, H, video.Timestamp));
         Assert.Equal(10, video.Columns);
         Assert.Equal(70, video.Count);
         Assert.StartsWith("01:02 <|image><|video|>", video.Render(), StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => GemmaMedia.RenderImage(W, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => GemmaMedia.RenderImage(W, H, TimeSpan.FromSeconds(-1)));
         Assert.Throws<ArgumentException>(() => GemmaMedia.Image(rgb, H, W - 1));
         Assert.Throws<ArgumentException>(() => GemmaMedia.Image([], 0, W));
         Assert.Throws<ArgumentOutOfRangeException>(() => GemmaMedia.VideoFrame(rgb, W, H, TimeSpan.FromSeconds(-1)));

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Starlings.Weights;
@@ -40,18 +41,28 @@ public sealed class GemmaMedia
 
     /// <summary>Expanded text for this input. Separate successive timestamped frames by a space.
     /// Call the media overload of Forward in place of the repeated soft-token IDs only.</summary>
-    public string Render()
+    public string Render() => Render(Token, Count, Timestamp);
+
+    /// <summary>Renders the placeholders for an image or timestamped video frame from its dimensions.
+    /// Use when a different process will prepare the actual pixel data.</summary>
+    public static string RenderImage(int width, int height, TimeSpan? timestamp = null)
+    {
+        var (columns, rows) = Grid(width, height, timestamp);
+        return Render(timestamp.HasValue ? VideoToken : ImageToken, columns * rows, timestamp);
+    }
+
+    private static string Render(int token, int count, TimeSpan? timestamp)
     {
         var result = new StringBuilder();
-        if (Timestamp is { } time)
+        if (timestamp is { } time)
         {
             result.Append(FormattableString.Invariant($"{(long)time.TotalMinutes:00}:{time.Seconds:00} "));
         }
 
-        bool audio = Token == AudioToken;
+        bool audio = token == AudioToken;
         result.Append(audio ? "<|audio>" : "<|image>");
-        string placeholder = audio ? "<|audio|>" : Token == VideoToken ? "<|video|>" : "<|image|>";
-        for (int i = 0; i < Count; i++)
+        string placeholder = audio ? "<|audio|>" : token == VideoToken ? "<|video|>" : "<|image|>";
+        for (int i = 0; i < count; i++)
         {
             result.Append(placeholder);
         }
@@ -88,53 +99,86 @@ public sealed class GemmaMedia
         Vision(rgb, width, height, null);
 
     /// <summary>Resizes one sampled RGB24 video frame using the 70-patch video budget.</summary>
-    public static GemmaMedia VideoFrame(ReadOnlySpan<byte> rgb, int width, int height, TimeSpan timestamp)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(timestamp, TimeSpan.Zero);
-        return Vision(rgb, width, height, timestamp);
-    }
+    public static GemmaMedia VideoFrame(ReadOnlySpan<byte> rgb, int width, int height, TimeSpan timestamp) =>
+        Vision(rgb, width, height, timestamp);
 
-    private static GemmaMedia Vision(ReadOnlySpan<byte> rgb, int width, int height, TimeSpan? timestamp)
+    private static (int Columns, int Rows) Grid(int width, int height, TimeSpan? timestamp)
     {
-        if (width is < 1 or > 16384 || height is < 1 or > 16384 || (long)width * height > 33554432 ||
-            rgb.Length != width * height * 3)
+        if (timestamp is { } time)
         {
-            throw new ArgumentException("Expected a complete RGB24 image of at most 32 megapixels.", nameof(rgb));
+            ArgumentOutOfRangeException.ThrowIfLessThan(time, TimeSpan.Zero, nameof(timestamp));
+        }
+
+        if (width is < 1 or > 16384 || height is < 1 or > 16384 || (long)width * height > 33554432)
+        {
+            throw new ArgumentException("Expected an image of at most 32 megapixels.");
         }
 
         int budget = timestamp.HasValue ? 70 : 280;
         double scale = Math.Sqrt((double)(budget * Side * Side) / (width * height));
         int columns = Math.Clamp((int)(width * scale / Side), 1, budget);
         int rows = Math.Clamp((int)(height * scale / Side), 1, budget);
+        return (columns, rows);
+    }
+
+    private static GemmaMedia Vision(ReadOnlySpan<byte> rgb, int width, int height, TimeSpan? timestamp)
+    {
+        var (columns, rows) = Grid(width, height, timestamp);
+        if (rgb.Length != width * height * 3)
+        {
+            throw new ArgumentException("Expected a complete RGB24 image.", nameof(rgb));
+        }
+
         int w = columns * Side, h = rows * Side;
         var patches = new float[columns * rows * Patch];
         var horizontal = Weights(width, w);
         var vertical = Weights(height, h);
         var intermediate = new byte[height * w * 3];
-        for (int y = 0; y < height; y++)
+        var options = new ParallelOptions { MaxDegreeOfParallelism = 8 };
+        // A span cannot be captured by parallel workers. Limit the staging copy
+        // to small inputs and stream larger images from the caller's span.
+        if (rgb.Length <= 8 * 1024 * 1024)
         {
-            var line = rgb[(y * width * 3)..];
-            for (int x = 0; x < w; x++)
+            var pixels = rgb.ToArray();
+            Parallel.For(0, height, options, y => ResizeRow(pixels.AsSpan(y * width * 3), y));
+        }
+        else
+        {
+            for (int y = 0; y < height; y++)
             {
-                for (int c = 0; c < 3; c++)
-                {
-                    intermediate[((y * w + x) * 3) + c] = Filter(line[c..], 3, horizontal[x]);
-                }
+                ResizeRow(rgb[(y * width * 3)..], y);
             }
         }
 
-        for (int y = 0; y < h; y++)
+        void ResizeRow(ReadOnlySpan<byte> line, int y)
         {
             for (int x = 0; x < w; x++)
             {
-                int patch = ((y / Side) * columns) + (x / Side);
-                int dst = (patch * Patch) + ((((y % Side) * Side) + (x % Side)) * 3);
-                for (int c = 0; c < 3; c++)
-                {
-                    patches[dst + c] = Filter(intermediate.AsSpan((x * 3) + c), w * 3, vertical[y]) * (1f / 255);
-                }
+                int dst = ((y * w) + x) * 3;
+                var (r, g, b) = Filter(line, 3, horizontal[x]);
+                intermediate[dst] = r;
+                intermediate[dst + 1] = g;
+                intermediate[dst + 2] = b;
             }
         }
+
+        // Each patch writes a disjoint range, preserving the tap order within each pixel.
+        Parallel.For(0, columns * rows, options, patch =>
+        {
+            int left = (patch % columns) * Side;
+            int top = (patch / columns) * Side;
+            int dst = patch * Patch;
+            for (int y = top; y < top + Side; y++)
+            {
+                for (int x = left; x < left + Side; x++)
+                {
+                    var (r, g, b) = Filter(intermediate.AsSpan(x * 3), w * 3, vertical[y]);
+                    patches[dst++] = r * (1f / 255);
+                    patches[dst++] = g * (1f / 255);
+                    patches[dst++] = b * (1f / 255);
+                }
+            }
+        });
 
         return new GemmaMedia(timestamp.HasValue ? VideoToken : ImageToken, columns, rows, patches, timestamp);
     }
@@ -172,14 +216,21 @@ public sealed class GemmaMedia
         return kernels;
     }
 
-    private static byte Filter(ReadOnlySpan<byte> input, int stride, Kernel kernel)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static (byte R, byte G, byte B) Filter(ReadOnlySpan<byte> input, int stride, Kernel kernel)
     {
-        double sum = 0;
-        for (int i = 0; i < kernel.Coefficients.Length; i++)
+        double r = 0, g = 0, b = 0;
+        int offset = kernel.First * stride;
+        foreach (double coefficient in kernel.Coefficients)
         {
-            sum += input[(kernel.First + i) * stride] * kernel.Coefficients[i];
+            r += input[offset] * coefficient;
+            g += input[offset + 1] * coefficient;
+            b += input[offset + 2] * coefficient;
+            offset += stride;
         }
 
-        return (byte)Math.Clamp((int)(sum + 0.5), 0, 255);
+        return (Round(r), Round(g), Round(b));
+
+        static byte Round(double value) => (byte)Math.Clamp((int)(value + 0.5), 0, 255);
     }
 }
