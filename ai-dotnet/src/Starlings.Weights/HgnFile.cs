@@ -130,6 +130,8 @@ public sealed class HgnFile : IDisposable
             {
                 (0 or 2, 0) => checked(elements * 2),
                 (1, 0) when name.StartsWith("mtp.spec_cost.", StringComparison.Ordinal) => checked(elements * 4),
+                (1, 0) when rank == 1 && k == 1 && name.EndsWith(".layer_scalar", StringComparison.Ordinal) => 4,
+                (Gemma4Unified.PackedStorage, 0) when rank == 2 && k % 32 == 0 => elements / 2,
                 (4, 0) => checked(elements * 8),
                 (5, 2) when k % 256 == 0 => checked(64 + (elements / 16 * 9)),
                 (7, 0) when k % 64 == 0 => checked(elements / 16 * 17),

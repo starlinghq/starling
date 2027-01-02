@@ -20,4 +20,4 @@ Ht4.Decode(packed, decoded);
 
 `Ht4Encoder.Encode(float[] rowMajor, int outputs, int inputs)` fits signed row and column scales from weight energy, rotates both axes, then searches the pk16 trellis with a 16-state beam and repairs the circular seam. It returns HGN-order packed bytes, left and right binary16 scales. Each dimension rounds up to 128. Zero padding is for execution only. This is data-free, lossy quantization. It does not need training samples.
 
-[Convert a safetensors model, reproduce it, and measure quantization error](https://github.com/starlinghq/starling/blob/ai-v0.7.0-preview.2/ai-dotnet/tools/Starlings.Ht4/README.md).
+[Convert a safetensors model, reproduce it, and measure quantization error](https://github.com/starlinghq/starling/blob/ai-v0.7.0-preview.3/ai-dotnet/tools/Starlings.Ht4/README.md).

@@ -138,6 +138,34 @@ public sealed class Ht4Tests
         Assert.Throws<InvalidDataException>(() => new Runtime.Cuda.Qwen4Session(root.FullName));
     }
 
+    [Fact]
+    public void SymmetricGroup32RequiresWholeGroupsAndNoHt4Codec()
+    {
+        using var folder = new TempFolder();
+        string path = Path.Combine(folder.Root.FullName, "group.hgn");
+        var data = Fixture();
+        var entry = data.AsSpan(104, 160);
+        BinaryPrimitives.WriteUInt32LittleEndian(entry[96..], Gemma4Unified.PackedStorage);
+        File.WriteAllBytes(path, data);
+        Assert.Throws<InvalidDataException>(() => new HgnFile(path));
+
+        BinaryPrimitives.WriteUInt32LittleEndian(entry[156..], 0);
+        File.WriteAllBytes(path, data);
+        using (var file = new HgnFile(path))
+        {
+            file.Verify();
+            var tensor = Assert.Single(file.Tensors);
+            Assert.Equal(8192L, tensor.Bytes);
+            Assert.Equal(Gemma4Unified.PackedStorage, tensor.Storage);
+        }
+
+        // Preserve the total extent while splitting a scale group.
+        BinaryPrimitives.WriteInt64LittleEndian(entry[104..], 1024);
+        BinaryPrimitives.WriteInt64LittleEndian(entry[112..], 16);
+        File.WriteAllBytes(path, data);
+        Assert.Throws<InvalidDataException>(() => new HgnFile(path));
+    }
+
     private sealed class TempFolder : IDisposable
     {
         public DirectoryInfo Root { get; } = Directory.CreateTempSubdirectory();

@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-VERSION = "0.7.0-preview.2"
+VERSION = "0.7.0-preview.3"
 BASE = ("Starlings.Weights", "Starlings.Quantization")
 PACKAGES = (*BASE, "Starlings.Runtime.Rocm", "Starlings.Runtime.Cuda")
 
@@ -24,7 +24,8 @@ def verify(folder, commit):
     notes = (ROOT / f"docs/releases/ai-{VERSION}.md").read_text()
     require(re.fullmatch("[0-9a-f]{40}", commit), "Expected a full Git commit")
     require(
-        re.findall(r"^\| `(Starlings\.[\w.]+)` \|", notes, re.MULTILINE) == list(PACKAGES),
+        re.findall(r"^\| `(Starlings\.[\w.]+)` \|", notes, re.MULTILINE)
+        == list(PACKAGES),
         "Unexpected HT4 release record",
     )
     names = {f"{p}.{VERSION}.{ext}" for p in PACKAGES for ext in ("nupkg", "snupkg")}
@@ -39,13 +40,17 @@ def verify(folder, commit):
             require(
                 meta.findtext("{*}id") == pkg
                 and meta.findtext("{*}version") == VERSION
-                and (name.endswith(".snupkg") or meta.findtext("{*}license") == "MIT OR Apache-2.0")
+                and (
+                    name.endswith(".snupkg")
+                    or meta.findtext("{*}license") == "MIT OR Apache-2.0"
+                )
                 and meta.findtext("{*}description").startswith("Experimental.")
                 and meta.find("{*}repository").get("commit") == commit,
                 f"Wrong identity, scope or commit in {name}",
             )
             deps = sorted(
-                (d.get("id"), d.get("version")) for d in meta.iterfind(".//{*}dependency")
+                (d.get("id"), d.get("version"))
+                for d in meta.iterfind(".//{*}dependency")
             )
             expected = [] if pkg in BASE else sorted((p, f"[{VERSION}]") for p in BASE)
             require(deps == expected, f"Unexpected dependencies in {name}")
@@ -70,7 +75,10 @@ def verify(folder, commit):
                 len(items) == len(contents) + 1
                 and contents.issubset(items)
                 and len(rest) == 1
-                and re.fullmatch("package/services/metadata/core-properties/[0-9a-f]{32}\\.psmdcp", rest.pop()),
+                and re.fullmatch(
+                    "package/services/metadata/core-properties/[0-9a-f]{32}\\.psmdcp",
+                    rest.pop(),
+                ),
                 f"Unexpected content in {name}",
             )
         print(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {name}")
@@ -101,14 +109,26 @@ System.Console.WriteLine(typeof(HgnFile).AssemblyQualifiedName);
 System.Console.WriteLine(typeof(Qwen4Session).AssemblyQualifiedName);
 System.Console.WriteLine(typeof(DenseSession).AssemblyQualifiedName);
 System.Console.WriteLine(typeof(DenseBundle).AssemblyQualifiedName);
+Gemma4Unified.Profile(true, [1, 106]).Validate();
+System.Console.WriteLine(GemmaMedia.Audio(new float[641]).Count);
 System.Console.WriteLine(Ht4Encoder.Encode(new float[128 * 128], 128, 128).Packed.Length);
 Ht4.Decode(new byte[128], new float[256]);
 """)
             subprocess.run(
-                ["dotnet", "restore", "--source", folder.resolve(), "--packages", p / "cache"],
-                cwd=p, check=True,
+                [
+                    "dotnet",
+                    "restore",
+                    "--source",
+                    folder.resolve(),
+                    "--packages",
+                    p / "cache",
+                ],
+                cwd=p,
+                check=True,
             )
-            subprocess.run(["dotnet", "run", "--no-restore", "-c", "Release"], cwd=p, check=True)
+            subprocess.run(
+                ["dotnet", "run", "--no-restore", "-c", "Release"], cwd=p, check=True
+            )
 
 
 if __name__ == "__main__":

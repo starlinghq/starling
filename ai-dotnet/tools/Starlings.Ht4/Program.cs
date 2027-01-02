@@ -60,11 +60,11 @@ try
             }
 
             break;
-        case ["logits", "cuda" or "rocm", var bundle, var inputs, var target]:
+        case ["logits" or "logits-f32", "cuda" or "rocm", var bundle, var inputs, var target]:
             var batches = JsonSerializer.Deserialize<int[][]>(File.ReadAllBytes(inputs))!;
             int context = batches.Max(t => t.Length);
-            using (var gpu = args[1] == "cuda" ? new Nvidia(bundle, context) : null)
-            using (var apu = args[1] == "rocm" ? new Amd(bundle, context) : null)
+            using (var gpu = args[1] == "cuda" ? new Nvidia(bundle, context, null, args[0] == "logits-f32") : null)
+            using (var apu = args[1] == "rocm" ? new Amd(bundle, context, null, args[0] == "logits-f32") : null)
             using (var stream = new FileStream(target, FileMode.CreateNew, FileAccess.Write))
             {
                 var result = new float[(gpu?.Profile ?? apu!.Profile).Vocabulary];
@@ -86,7 +86,7 @@ try
                 reproduce SOURCE_DIRECTORY BUNDLE
                 encode BUNDLE PROMPTS.json
                 run cuda|rocm BUNDLE MAX_NEW_TOKENS RAW_PROMPT
-                logits cuda|rocm BUNDLE PROMPT_ID_ARRAYS.json NEW_LOGITS.f32
+                logits|logits-f32 cuda|rocm BUNDLE PROMPT_ID_ARRAYS.json NEW_LOGITS.f32
                 """);
             return 2;
     }
