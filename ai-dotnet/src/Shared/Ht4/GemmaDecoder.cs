@@ -56,7 +56,7 @@ internal sealed partial class GemmaDecoder
     }
 
 #if STARLINGS_CUDA
-    private readonly nint _gatePrompt, _downPrompt;
+    private readonly nint _gatePrompt, _gateShort, _downPrompt, _qkvPrompt, _outputPrompt;
 #endif
     private readonly nint _argmax, _group, _gather, _normDecode;
     private readonly DeviceSpan _winners, _maxima, _ids, _sequences;
@@ -103,8 +103,12 @@ internal sealed partial class GemmaDecoder
         _tiles = device.Lookup("gemma_q4_tiles");
         _packX = device.Lookup("gemma_pack_x");
 #if STARLINGS_CUDA
+        _window = DeviceNative.IsSm89() ? device.Lookup("gemma_prompt_window") : 0;
         _gatePrompt = device.Lookup("gemma_gate_prompt");
+        _gateShort = device.Lookup("gemma_gate_short");
         _downPrompt = device.Lookup("gemma_down_prompt");
+        _qkvPrompt = device.Lookup("gemma_qkv_prompt");
+        _outputPrompt = device.Lookup("gemma_output_prompt");
 #endif
         var pack = device.Lookup("gemma_pack");
         _packedInput = group32 ? device.Allocate((ulong)(RoundTile(Chunk) * Mlp), DType.F16) : default;
@@ -285,8 +289,22 @@ internal sealed partial class GemmaDecoder
 #if STARLINGS_CUDA
         if (!packed)
         {
-            _device.Enqueue(_packX, (uint)matrix.K / 128, (uint)(rows + 15) / 16, step);
+            _device.Enqueue(_packX, (uint)matrix.K / 128, (uint)RoundTile(rows) / 16, step);
         }
+        if (rows >= 192 && matrix.N >= 2048)
+        {
+            if (matrix.N == Hidden)
+            {
+                _device.Enqueue(_outputPrompt, Hidden / 192, (uint)RoundTile(rows) / 64, step, block: 128);
+            }
+            else
+            {
+                _device.Enqueue(_qkvPrompt, (uint)matrix.N / 128, (uint)RoundTile(rows) / 64, step, block: 128);
+            }
+
+            return;
+        }
+
         int height = rows > 128 ? 64 : 32;
         const int TargetBlocks = 768;
 #else
@@ -416,18 +434,22 @@ internal sealed partial class GemmaDecoder
 
     internal void Forward(ReadOnlySpan<int> tokens, int position, Span<float> logits, bool decode = false, bool prefill = false)
     {
+        Embed(tokens);
+        Evaluate(tokens.Length, position, 0, logits, decode, prefill);
+    }
+
+    private void Embed(ReadOnlySpan<int> tokens)
+    {
         int rows = tokens.Length;
-        var step = new Step { Width = Hidden, Rows = rows, Position = position };
+        var step = new Step { Width = Hidden, Rows = rows };
         _device.Upload(_tokens, tokens);
         step.A = _embedding.Address;
         step.B = _tokens.Address;
         step.C = _state.Address;
         _device.Enqueue(_embed, Hidden / 256, (uint)rows, step);
-
-        Evaluate(rows, position, false, logits, decode, prefill);
     }
 
-    private void Evaluate(int rows, int position, bool image, Span<float> logits, bool decode = false, bool prefill = false)
+    private void Evaluate(int rows, int position, int image, Span<float> logits, bool decode = false, bool prefill = false)
     {
 #if STARLINGS_CUDA
         int compact = _cacheBytes == sizeof(ushort) && rows <= 4 ? 1 : 0;
@@ -439,7 +461,7 @@ internal sealed partial class GemmaDecoder
             Width = _cacheBytes,
             Rows = rows,
             Position = position,
-            Image = image ? 1 : 0,
+            Image = image,
             Sequences = decode || prefill ? _sequences.Address : 0,
             Compact = compact,
         };
@@ -488,6 +510,7 @@ internal sealed partial class GemmaDecoder
             step.C = layer.Values.Address + offset;
             step.D = _mixed.Address;
             step.E = _scores.Address;
+            bool packed = false;
             if (prefill)
             {
                 // Rows in one packed tile can belong to unrelated conversations.
@@ -496,13 +519,13 @@ internal sealed partial class GemmaDecoder
             }
             else
             {
-                Attend(step);
+                packed = Attend(step);
             }
 
-            Project(layer.Output, _mixed, _residual, rows, decode);
+            Project(layer.Output, _mixed, _residual, rows, decode, packed);
             Normalize(layer.BeforeMlp, layer.After);
 #if STARLINGS_CUDA
-            if (rows % 128 == 0 && _cacheBytes == sizeof(ushort))
+            if (rows >= 192 && _cacheBytes == sizeof(ushort))
             {
                 ProjectMlp(layer, (uint)rows);
             }
@@ -536,18 +559,22 @@ internal sealed partial class GemmaDecoder
     }
 
 #if STARLINGS_CUDA
-    // Full 128-row prompt tiles only. Write packed GeGLU to separate
-    // scratch so later blocks can still read the original activation.
+    // Pack with zero padding to a full tile. The float gate buffer
+    // has room for twice as many packed rows. Write only actual rows
+    // to the residual, which may have no slack at the context limit.
     private void ProjectMlp(Layer layer, uint rows)
     {
-        _device.Enqueue(_packX, Hidden / 128, rows / 16, new Step
+        uint padded = (uint)RoundTile((int)rows);
+        bool narrow = padded % 128 != 0;
+        uint tiles = padded / (narrow ? 64u : 128u);
+        _device.Enqueue(_packX, Hidden / 128, padded / 16, new Step
         {
             A = _input.Address,
             E = _packedInput.Address,
             Width = Hidden,
             Rows = (int)rows,
         });
-        _device.Enqueue(_gatePrompt, Mlp / 64, rows / 128, new Step
+        _device.Enqueue(narrow ? _gateShort : _gatePrompt, narrow ? Mlp / 128u : Mlp / 64u, tiles, new Step
         {
             A = layer.Up.Weights.Address,
             B = layer.Gate.Weights.Address,
@@ -558,7 +585,7 @@ internal sealed partial class GemmaDecoder
             Width = Hidden,
             Outputs = Mlp,
         }, block: 128);
-        _device.Enqueue(_downPrompt, Hidden / 96, rows / 128, new Step
+        _device.Enqueue(narrow ? _outputPrompt : _downPrompt, narrow ? Hidden / 192u : Hidden / 96u, tiles, new Step
         {
             B = layer.Down.Weights.Address,
             C = layer.Down.Scale.Address,
@@ -566,6 +593,7 @@ internal sealed partial class GemmaDecoder
             E = _gate.Address,
             Width = Mlp,
             Outputs = Hidden,
+            Rows = (int)rows,
         }, block: 128);
     }
 #endif

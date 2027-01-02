@@ -14,11 +14,23 @@ internal sealed partial class GemmaDecoder
 
     private readonly record struct Norm(DeviceSpan Scale, DeviceSpan Bias);
 
-    internal void ForwardMedia(GemmaMedia media, int offset, int rows, int position, Span<float> logits)
+    internal void ForwardMedia(GemmaMedia media, int offset, int rows, int position, Span<float> logits,
+        ReadOnlySpan<int> prefix = default, ReadOnlySpan<int> suffix = default)
     {
         const int Patch = 48 * 48 * 3;
         bool image = media.Token != GemmaMedia.AudioToken;
         int width = image ? Patch : 640;
+        int total = prefix.Length + rows + suffix.Length;
+        int first = prefix.Length;
+        if (total != rows)
+        {
+            Span<int> tokens = stackalloc int[total];
+            prefix.CopyTo(tokens);
+            tokens.Slice(first, rows).Clear();
+            suffix.CopyTo(tokens[(first + rows)..]);
+            Embed(tokens);
+        }
+
         _device.Upload(_q, media.Features.Slice(offset * width, rows * width));
 
         void Normalize(DeviceSpan input, int size, Norm norm = default, bool addCoordinates = false)
@@ -40,7 +52,7 @@ internal sealed partial class GemmaDecoder
             {
                 A = source.Address,
                 B = weights.Address,
-                C = dest.Address,
+                C = dest.Address + (dest.Address == _state.Address ? first * Hidden * sizeof(float) : 0),
                 D = bias.Address,
                 Width = size,
                 Rows = rows,
@@ -62,6 +74,9 @@ internal sealed partial class GemmaDecoder
             Linear(_q, _audio, _state, 640);
         }
 
-        Evaluate(rows, position, image, logits);
+        // The low and high halves encode the first row and exclusive end
+        // of a single bidirectional image region within this tile.
+        int region = image ? first | ((first + rows) << 16) : 0;
+        Evaluate(total, position, region, logits);
     }
 }

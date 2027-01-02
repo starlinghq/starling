@@ -341,6 +341,55 @@ public sealed class DenseSession : IDisposable
         }
     }
 
+    /// <summary>Appends text, one media item and trailing text. Include the opening and closing
+    /// media markers in the text, without repeated placeholders. When the three pieces fit one
+    /// tile, only the image rows can attend to future patches of the same image.</summary>
+    public void ForwardMedia(ReadOnlySpan<int> prefix, GemmaMedia media, ReadOnlySpan<int> suffix,
+        Span<float> logits, CancellationToken cancellationToken = default)
+    {
+        Check();
+        ArgumentNullException.ThrowIfNull(media);
+        if (_gemma == null)
+        {
+            throw new NotSupportedException("Media inputs require Gemma 4 Unified.");
+        }
+
+        long count = (long)prefix.Length + media.Count + suffix.Length;
+        if (count > Capacity - Position || (!logits.IsEmpty && logits.Length != Profile.Vocabulary))
+        {
+            throw new ArgumentException("Expected text and media within the remaining context and an empty or full logits span.");
+        }
+
+        foreach (int token in prefix)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)token, (uint)Profile.Vocabulary, nameof(prefix));
+        }
+
+        foreach (int token in suffix)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)token, (uint)Profile.Vocabulary, nameof(suffix));
+        }
+
+        if (count <= _gemma.Chunk && Profile.Family == Gemma4Unified.Group32)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _gemma.ForwardMedia(media, 0, media.Count, Position, logits, prefix, suffix);
+            Position += (int)count;
+            return;
+        }
+
+        if (!prefix.IsEmpty)
+        {
+            Forward(prefix, [], cancellationToken);
+        }
+
+        ForwardMedia(media, suffix.IsEmpty ? logits : [], cancellationToken);
+        if (!suffix.IsEmpty)
+        {
+            Forward(suffix, logits, cancellationToken);
+        }
+    }
+
     private void Evaluate(int rows, Span<float> logits)
     {
         var p = Profile;

@@ -52,6 +52,12 @@ internal static unsafe partial class DeviceNative
         return FormattableString.Invariant($"--gpu-architecture=sm_{major}{minor}");
     }
 
+    internal static bool IsSm89()
+    {
+        Check(Capability(out int major, out int minor, 0));
+        return major == 8 && minor == 9;
+    }
+
     internal static void AcquireDevice()
     {
         Check(Retain(out nint context, 0));

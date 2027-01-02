@@ -159,12 +159,19 @@ extern "C" __global__ void gemma_heads(GemmaHeads args) {
     }
 }
 
+// Only patches of the same image see each other in local layers.
+// Text and audio queries, and every query in a global layer, stay causal.
+__device__ inline unsigned gemma_limit(unsigned dim,unsigned position,unsigned row,unsigned image) {
+    unsigned end=image>>16;
+    return position+((dim==256 && row>=(image&65535u) && row<end) ? end : row+1);
+}
+
 template<unsigned Dim,unsigned Cache> __device__ void gemma_attend(GemmaStep p, float* sums, float* peaks) {
     unsigned h=blockIdx.x, row=blockIdx.y, tid=threadIdx.x, lane=tid&31;
     unsigned pos=p.sequences ? p.sequences[2*row] : p.position+row;
     unsigned slot=p.sequences ? p.sequences[2*row+1] : 0;
     unsigned first=(Dim==256 && pos>=1024) ? pos-1023 : 0;
-    unsigned last=(Dim==256 && p.image) ? p.position+p.rows : pos+1;
+    unsigned last=p.sequences ? pos+1 : gemma_limit(Dim,p.position,row,p.image);
     unsigned width=p.kv*Dim, off=slot*p.capacity*width+(h/(16/p.kv))*Dim;
     unsigned query=(row*16+h)*Dim;
     float* score=p.e+(row*16+h)*p.capacity;

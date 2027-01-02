@@ -21,6 +21,33 @@ __device__ inline unsigned gemma_index(unsigned row,unsigned col,unsigned width)
 #endif
 }
 extern "C" __global__ void gemma_prompt_cache(GemmaPrompt p) {
+#ifdef __CUDACC__
+    // Stage a 16-row stripe. Read K and V in 16-byte vectors. Transpose
+    // V in shared memory to avoid strided writes to every output column.
+    __shared__ unsigned short value[16][132];
+    unsigned tid=threadIdx.x, row=tid/16, group=tid%16;
+    unsigned h=blockIdx.y;
+    unsigned chunk=blockIdx.x/(p.dim/128)*16, col=blockIdx.x%(p.dim/128)*128;
+    unsigned pos=p.first+chunk+row;
+    unsigned addr=((pos%p.capacity)*p.kv+h)*p.dim+col+group*8;
+    unsigned start=h*p.dim*p.length;
+    bool valid=pos<p.position+p.rows;
+    auto k=valid ? reinterpret_cast<const uint4*>(p.key)[addr/8] : make_uint4(0,0,0,0);
+    auto v=valid ? reinterpret_cast<const uint4*>(p.value)[addr/8] : make_uint4(0,0,0,0);
+    unsigned dst=start+gemma_index(chunk+row,col+8*group,p.dim);
+    reinterpret_cast<uint4*>(p.b)[dst/8]=k;
+    unsigned words[]={v.x,v.y,v.z,v.w};
+    #pragma unroll
+    for(unsigned j=0;j<8;j++) value[row][group*8+j]=words[j/2]>>((j%2)*16);
+    __syncthreads();
+    unsigned d=tid%128, first=tid/128*8;
+    unsigned out[4];
+    #pragma unroll
+    for(unsigned j=0;j<4;j++)
+        out[j]=unsigned(value[first+j*2][d])|(unsigned(value[first+j*2+1][d])<<16);
+    dst=start+gemma_index(col+d,chunk+first,p.length);
+    reinterpret_cast<uint4*>(p.v)[dst/8]=make_uint4(out[0],out[1],out[2],out[3]);
+#else
     unsigned h=blockIdx.y;
     unsigned j=ix()/p.dim, d=ix()%p.dim;
     unsigned pos=p.first+j;
@@ -29,13 +56,69 @@ extern "C" __global__ void gemma_prompt_cache(GemmaPrompt p) {
     unsigned start=h*p.dim*p.length;
     p.b[start+gemma_index(j,d,p.dim)]=valid ? p.key[address] : _Float16(0.f);
     p.v[start+gemma_index(d,j,p.length)]=valid ? p.value[address] : _Float16(0.f);
+#endif
 }
 extern "C" __global__ void gemma_prompt_queries(GemmaPrompt p) {
     unsigned i=ix()/p.dim, d=ix()%p.dim, h=blockIdx.y;
     unsigned rows=(p.rows+63)/64*64;
     p.a[h*rows*p.dim+gemma_index(i,d,p.dim)]=_Float16(i<p.rows ? p.q[(i*16+h)*p.dim+d] : 0.f);
 }
+#ifdef __CUDACC__
+// Cache scores and exponentials in registers. Most local windows fit
+// six values per lane. Preserve the same lane assignment and reduction
+// order as the general softmax below.
+template<int Values>
+__device__ void gemma_prompt_weights(GemmaPrompt p) {
+    __shared__ float peaks[8],sums[8];
+    unsigned i=blockIdx.x, tid=threadIdx.x;
+    unsigned rows=(p.rows+63)/64*64;
+    unsigned h=blockIdx.y;
+    unsigned pos=p.position+i;
+    unsigned first=(p.dim==256 && pos>=1024) ? pos-1023 : 0;
+    unsigned last=gemma_limit(p.dim,p.position,i,p.image);
+    const float* score=p.scores+(h*rows+i)*p.length;
+    unsigned start=first-p.first;
+    unsigned count=last-first;
+    float peak=-__builtin_inff(),x[Values];
+    #pragma unroll
+    for(unsigned t=0;t<Values;t++) {
+        unsigned offset=tid+t*256;
+        x[t]=offset<count ? score[start+offset] : -__builtin_inff();
+        peak=fmaxf(peak,x[t]);
+    }
+    #pragma unroll
+    for(int delta=16;delta;delta>>=1) peak=fmaxf(peak,__shfl_down(peak,delta,32));
+    if(tid%32==0) peaks[tid/32]=peak;
+    __syncthreads();
+    peak=peaks[0];
+    #pragma unroll
+    for(unsigned j=1;j<8;j++) peak=fmaxf(peak,peaks[j]);
+    float sum=0.f;
+    #pragma unroll
+    for(unsigned t=0;t<Values;t++) {
+        x[t]=expf(x[t]-peak);
+        sum+=x[t];
+    }
+    float inv=1.f/gemma_norm_sum(sum,sums);
+    _Float16* dest=p.weights+h*rows*p.length;
+    // The local mask can start in the middle of a 256-column group.
+    // Products only read the aligned interval covering the visible span.
+    unsigned col=start+tid;
+    for(unsigned j=tid;j<start;j+=256) dest[gemma_index(i,j,p.length)]=_Float16(0.f);
+    #pragma unroll
+    for(unsigned t=0;t<Values;t++,col+=256) {
+        if(col<p.length) dest[gemma_index(i,col,p.length)]=_Float16(x[t]*inv);
+    }
+}
+#endif
+
 extern "C" __global__ void gemma_prompt_softmax(GemmaPrompt p) {
+#ifdef __CUDACC__
+    if (blockIdx.x<p.rows) {
+        if(p.length<=1536) { gemma_prompt_weights<6>(p); return; }
+        if(p.length<=4096) { gemma_prompt_weights<16>(p); return; }
+    }
+#endif
     __shared__ float peaks[8], sums[8];
     unsigned h=blockIdx.y,i=blockIdx.x,tid=threadIdx.x;
     unsigned rows=(p.rows+63)/64*64;
@@ -46,7 +129,7 @@ extern "C" __global__ void gemma_prompt_softmax(GemmaPrompt p) {
     const float* score=p.scores+(h*rows+i)*p.length;
     unsigned pos=p.position+i;
     unsigned first=(p.dim==256 && pos>=1024) ? pos-1023 : 0;
-    unsigned last=(p.dim==256 && p.image) ? p.position+p.rows : pos+1;
+    unsigned last=gemma_limit(p.dim,p.position,i,p.image);
     float peak=-__builtin_inff();
     for(unsigned j=first-p.first+tid;j<last-p.first;j+=256) peak=fmaxf(peak,score[j]);
     #pragma unroll
@@ -113,9 +196,21 @@ __device__ inline void gemma_product(GemmaPrompt p) {
             #pragma unroll
             for(unsigned t=0;t<2;t++) {
                 unsigned r=row+16*i+lane/4+t*8,c=col+j*8+lane%4*2;
-                if(r<p.rows) {
-                    float* out=Values ? p.output+(r*16+h)*p.dim : p.scores+(h*rows+r)*cols;
-                    reinterpret_cast<float2*>(out)[c/2]=make_float2(acc[i][j][2*t],acc[i][j][2*t+1]);
+                if constexpr(!Values) {
+                    if (r<p.rows) {
+                        auto out=p.scores+(h*rows+r)*cols;
+                        reinterpret_cast<float2*>(out)[c/2]=make_float2(acc[i][j][2*t],acc[i][j][2*t+1]);
+                    }
+                } else if (j==0) {
+                    // Query scratch is dead after the score pass. Reuse it for
+                    // the next projection's packed 16 x 32 activation tiles.
+                    unsigned words[4];
+                    #pragma unroll
+                    for(unsigned l=0;l<4;l++)
+                        words[l]=r<p.rows ? gemma_pair(acc[i][l][2*t],acc[i][l][2*t+1]) : 0u;
+                    unsigned tile=(r/16*16+h)*(p.dim/32)+c/32;
+                    unsigned offset=tile*64+r%16*4+lane%4;
+                    reinterpret_cast<uint4*>(p.a)[offset]=make_uint4(words[0],words[1],words[2],words[3]);
                 }
             }
         }
@@ -154,3 +249,96 @@ __device__ inline void gemma_product(GemmaPrompt p) {
 }
 extern "C" __global__ void gemma_prompt_scores(GemmaPrompt p) { gemma_product<false>(p); }
 extern "C" __global__ void gemma_prompt_values(GemmaPrompt p) { gemma_product<true>(p); }
+
+#ifdef __CUDACC__
+// On SM89 the sliding attention score matrix is expensive to spill.
+// Each of 14 warps covers 80 keys for the same 16 queries. Retain the
+// scores in registers until the block has both softmax statistics.
+// Both halves of the following 32-row value product must see explicit
+// zero weights outside their individual masks, even at the ring seam.
+extern "C" __global__ void gemma_prompt_window(GemmaPrompt p) {
+    constexpr int N=10,W=14;
+    unsigned lane=threadIdx.x%32,warp=threadIdx.x/32,h=blockIdx.y;
+    unsigned row=blockIdx.x*16;
+    unsigned pos=p.position+row/32*32;
+    unsigned first=(pos>=1024 ? pos-1023 : 0)-p.first;
+    unsigned last=pos+32-p.first;
+    // A 32-row tile spans at most 1,055 keys. Rounding both ends to
+    // 16-key boundaries fits the 1,120 keys covered by this block.
+    unsigned col=first/16*16+warp*N*8;
+    float acc[N][4]={};
+    if(col<last){
+        const unsigned* a=reinterpret_cast<const unsigned*>(p.a+(h*p.rows+row)*256)+lane;
+        const unsigned* b=reinterpret_cast<const unsigned*>(p.b+(h/2*p.length+col)*256)+lane;
+        #pragma unroll 2
+        for(unsigned k=0;k<16;k++){
+            unsigned x=a[k*128],y=a[k*128+32],z=a[k*128+64],v=a[k*128+96];
+            #pragma unroll
+            for(unsigned j=0;j<N;j++){
+                if(col+j*8<p.length) {
+                    const unsigned* tile=b+(j/2)*2048+k*128+(j%2)*32;
+                    gemma_mma(acc[j],x,y,z,v,tile[0],tile[64]);
+                }
+            }
+        }
+    }
+    __shared__ float peaks[W][16],sums[W][16];
+    // The four adjacent lanes of each MMA row reduce first, then
+    // contribute a single partial maximum and sum per warp.
+    float top[2]={-__builtin_inff(),-__builtin_inff()};
+    #pragma unroll
+    for(int t=0;t<2;t++) {
+        unsigned r=row+lane/4+t*8;
+        unsigned limit=p.position+r+1;
+        #pragma unroll
+        for(unsigned j=0;j<N;j++){
+            #pragma unroll
+            for(unsigned l=0;l<2;l++){
+                unsigned c=p.first+col+j*8+lane%4*2+l;
+                float val=c<limit && c+1024>=limit ? acc[j][t*2+l] : -__builtin_inff();
+                acc[j][t*2+l]=val;
+                top[t]=fmaxf(top[t],val);
+            }
+        }
+        top[t]=fmaxf(top[t],__shfl_xor(top[t],1,32));
+        top[t]=fmaxf(top[t],__shfl_xor(top[t],2,32));
+        if(lane%4==0)peaks[warp][r%16]=top[t];
+    }
+    __syncthreads();
+    #pragma unroll
+    for(int t=0;t<2;t++) {
+        unsigned r=lane/4+t*8;
+        float sum=0.f;
+        #pragma unroll
+        for(unsigned j=0;j<W;j++)top[t]=fmaxf(top[t],peaks[j][r]);
+        #pragma unroll
+        for(unsigned j=0;j<N;j++){
+            #pragma unroll
+            for(unsigned l=0;l<2;l++){
+                float weight=expf(acc[j][t*2+l]-top[t]);
+                acc[j][t*2+l]=weight;
+                sum+=weight;
+            }
+        }
+        sum+=__shfl_xor(sum,1,32);
+        sum+=__shfl_xor(sum,2,32);
+        if(lane%4==0)sums[warp][r]=sum;
+    }
+    __syncthreads();
+    unsigned end=(last+15)/16*16;
+    if(col>=end)return;
+    unsigned* dest=reinterpret_cast<unsigned*>(p.weights+(h*p.rows+row)*p.length)+col*8+lane;
+    #pragma unroll
+    for(int t=0;t<2;t++){
+        float total=0.f;
+        #pragma unroll
+        for(int w=0;w<W;w++)total+=sums[w][lane/4+t*8];
+        float inv=1.f/total;
+        #pragma unroll
+        for(unsigned j=0;j<N;j++){
+            if(col+j*8<end)
+                dest[j*64+t*32]=gemma_pair(acc[j][t*2]*inv,acc[j][t*2+1]*inv);
+        }
+    }
+}
+#endif

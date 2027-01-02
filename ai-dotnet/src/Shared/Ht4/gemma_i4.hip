@@ -457,7 +457,7 @@ __device__ inline void gemma_stage(uint4* dest,const uint4* src){
     asm volatile("cp.async.cg.shared.global [%0], [%1], 16;"::"r"(addr),"l"(src));
 }
 template<int M,int N,int Y,int S,bool Gate>
-__device__ inline void gemma_mlp(GemmaStep p) {
+__device__ inline void gemma_pipeline(GemmaStep p) {
     constexpr int W=4, X=W/Y, H=M*Y, B=X*N/2;
     static_assert(!Gate || N==8);
     constexpr int ASize=H*64,BSize=B*16,Scale=B*2,Size=ASize+BSize+Scale;
@@ -561,16 +561,29 @@ __device__ inline void gemma_mlp(GemmaStep p) {
             for(unsigned r=0;r<2;r++) {
                 unsigned i=(row+warp/X*M+m)*16+lane/4+8*r;
                 unsigned j=(col*2+warp%X*N+n)*8+(lane%4)*2;
-                reinterpret_cast<float2*>(p.d)[(i*p.outputs+j)/2]=make_float2(acc[m][n][2*r],acc[m][n][2*r+1]);
+                if(i<p.rows)
+                    reinterpret_cast<float2*>(p.d)[(i*p.outputs+j)/2]=make_float2(acc[m][n][2*r],acc[m][n][2*r+1]);
             }
         }
     }
 }
 
 extern "C" __global__ void gemma_gate_prompt(GemmaStep p) {
-    gemma_mlp<4,8,2,2,true>(p);
+    gemma_pipeline<4,8,2,2,true>(p);
+}
+extern "C" __global__ void gemma_gate_short(GemmaStep p) {
+    gemma_pipeline<4,8,1,2,true>(p);
 }
 extern "C" __global__ void gemma_down_prompt(GemmaStep p) {
-    gemma_mlp<4,6,2,2,false>(p);
+    gemma_pipeline<4,6,2,2,false>(p);
+}
+
+// Full 64-row prompt blocks for Q, K, V and the attention output.
+// No K slices or intermediate reduction buffer are required.
+extern "C" __global__ void gemma_qkv_prompt(GemmaStep p) {
+    gemma_pipeline<4,4,1,2,false>(p);
+}
+extern "C" __global__ void gemma_output_prompt(GemmaStep p) {
+    gemma_pipeline<4,6,1,2,false>(p);
 }
 #endif
